@@ -438,7 +438,7 @@ export default function JoinQueuePage() {
                   <div className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold">✓</div>
                 </div>
                 <p className="text-sm text-emerald-800 leading-relaxed">
-                  <strong className="font-semibold text-emerald-900">Digital Token Generation:</strong> Your QR code and token number will be automatically generated upon joining. Live wait times are calculated using AI.
+                  <strong className="font-semibold text-emerald-900">Digital Token Generation:</strong> Your QR code and token number will be automatically generated upon joining. Live wait times are calculated from current queue activity.
                 </p>
               </motion.div>
 

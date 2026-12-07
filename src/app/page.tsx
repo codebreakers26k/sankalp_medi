@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useUser } from "@clerk/nextjs";
-import { useRouter } from "next/navigation";
 import { motion, useInView } from "framer-motion";
 import {
   Hospital,
@@ -20,12 +18,9 @@ import {
   Stethoscope,
   ChevronRight,
   Brain,
-  Scan,
   Bell,
-  FileText,
   Award,
   ShieldCheck,
-  Sparkles,
   MapPin,
   Check,
   RotateCw,
@@ -40,8 +35,6 @@ import CardFlip, { QR_SIZE, buildQrPath } from "@/components/kokonutui/card-flip
 import ProfileDropdown, { Account, ProfileMenuItem } from "@/components/kokonutui/profile-dropdown";
 import SlotPicker from "@/components/kokonutui/slot-picker";
 import FileUpload from "@/components/kokonutui/file-upload";
-import AIMessageQueue from "@/components/kokonutui/ai-message-queue";
-import AIAttachment from "@/components/kokonutui/ai-attachment";
 import { useTheme } from "@/components/theme-provider";
 import FloatingCapsuleNavbar from "@/components/floating-capsule-navbar";
 
@@ -282,36 +275,9 @@ const DOCTORS = [
 
 // ── Main Page Component ───────────────────────────────────────────────────────
 export default function HomePage() {
-  const { isLoaded, isSignedIn, user } = useUser();
-  const router = useRouter();
   const { isDark } = useTheme();
-  const role = user?.publicMetadata?.role as string | undefined;
   const [activeDept, setActiveDept] = useState("Primary Care");
   const [isPassFlipped, setIsPassFlipped] = useState(false);
-
-  // Redirect admin and doctor away from landing page
-  useEffect(() => {
-    if (!isLoaded || !isSignedIn || !user) return;
-    const userRole = user?.publicMetadata?.role as string | undefined;
-    if (userRole === "admin") {
-      router.replace("/admin");
-    } else if (userRole === "doctor") {
-      router.replace("/doctor");
-    }
-  }, [isLoaded, isSignedIn, user, router]);
-
-  if (!isLoaded || (isSignedIn && (role === "admin" || role === "doctor"))) {
-    return (
-      <div className={`min-h-screen flex items-center justify-center ${isDark ? "bg-[#090D16]" : "bg-[#FAF8F5]"}`}>
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-          className="w-10 h-10 rounded-full border-2 border-transparent"
-          style={{ borderTopColor: "#2563EB" }}
-        />
-      </div>
-    );
-  }
 
   const DEPARTMENTS = [
     { name: "Primary Care", icon: HeartPulse },
@@ -342,7 +308,7 @@ export default function HomePage() {
                     "ZERO WAIT TIME",
                     "BOOK IN SECONDS",
                     "INSTANT QR PASS",
-                    "AI POWERED CARE",
+                    "PATIENT FIRST CARE",
                   ]}
                   interval={3600}
                   tileClassName={isDark ? "bg-zinc-800 text-white" : "bg-[#1E293B] text-white"}
@@ -965,7 +931,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ── AI Assistant & Medical Report Analysis ────────────────────────── */}
+      {/* ── Connected patient experience ─────────────────────────────────── */}
       <section
         id="about"
         className={`py-16 px-4 sm:px-6 lg:px-8 ${
@@ -975,19 +941,18 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-12">
             <span className="text-xs font-bold text-blue-600 uppercase tracking-widest block mb-2">
-              AI Healthcare Intelligence
+              Connected Healthcare
             </span>
             <h2
               className={`text-3xl font-serif ${
                 isDark ? "text-white" : "text-[#13221C]"
               }`}
             >
-              Smart Queue &amp; Medical Report Assistant
+              A Clearer Patient Journey
             </h2>
           </div>
 
           <div className="grid lg:grid-cols-2 gap-8 items-start">
-            {/* KokonutUI AIMessageQueue */}
             <div
               className={`rounded-2xl p-6 border shadow-xs ${
                 isDark ? "bg-zinc-900 border-zinc-800" : "bg-white border-[#ECE5DB]"
@@ -998,23 +963,22 @@ export default function HomePage() {
                   isDark ? "text-white" : "text-zinc-900"
                 }`}
               >
-                <Brain className="w-4 h-4 text-blue-600" />
-                AI Waiting Room Questions
+                <Bell className="w-4 h-4 text-blue-600" />
+                Digital Waiting Room
               </h3>
               <p className="text-xs text-zinc-500 mb-4">
-                Queue questions for the doctor while in the digital waiting room:
+                Follow your visit without staying in a crowded waiting area.
               </p>
-              <AIMessageQueue
-                title="Pre-Consultation Queries"
-                initialPrompt="Explain what my elevated blood pressure readings indicate"
-                initialQueue={[
-                  "Are there dietary adjustments I should start today?",
-                  "Should I track my resting pulse rate each morning?",
-                ]}
-              />
+              <div className="space-y-3">
+                {["Live queue position and estimated wait", "Room and counter updates", "Turn notifications before consultation"].map((item) => (
+                  <div key={item} className="flex items-center gap-3 rounded-xl border border-zinc-200/70 bg-zinc-50 p-3 text-sm text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200">
+                    <CheckCircle className="h-4 w-4 text-emerald-600" />
+                    {item}
+                  </div>
+                ))}
+              </div>
             </div>
 
-            {/* KokonutUI AIAttachment */}
             <div
               className={`rounded-2xl p-6 border shadow-xs ${
                 isDark ? "bg-zinc-900 border-zinc-800" : "bg-white border-[#ECE5DB]"
@@ -1025,27 +989,16 @@ export default function HomePage() {
                   isDark ? "text-white" : "text-zinc-900"
                 }`}
               >
-                <FileText className="w-4 h-4 text-purple-600" />
-                Instant Report Summarization
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                Secure Patient Records
               </h3>
               <p className="text-xs text-zinc-500 mb-4">
-                Upload your lab tests and get AI page-by-page highlighted summaries:
+                Keep important visit documents available for your care team.
               </p>
-              <AIAttachment
-                file={{ name: "Comprehensive-Metabolic-Panel.pdf", size: 3_100_000, pages: 6 }}
-                prompt="Summarize my lipid panel and flag abnormal cholesterol values."
-                answer={[
-                  "Total cholesterol is 185 mg/dL, well within normal target",
-                  { page: 2 },
-                  ". HDL cholesterol is optimal at 58 mg/dL",
-                  { page: 3 },
-                  ". Fasting glucose is 92 mg/dL",
-                  { page: 4 },
-                  ".",
-                ]}
-                uploadMs={1200}
-                pageMs={280}
-              />
+              <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/80 p-5 dark:border-zinc-700 dark:bg-zinc-800/60">
+                <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Prescriptions, lab reports, and insurance documents</p>
+                <p className="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Documents remain attached to the patient workflow and are shared only with authorized healthcare staff.</p>
+              </div>
             </div>
           </div>
         </div>

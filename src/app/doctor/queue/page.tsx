@@ -67,10 +67,7 @@ export default function DoctorQueuePage() {
       router.push("/sign-in");
       return;
     }
-    if ((user?.publicMetadata?.role as string) !== "doctor") {
-      router.push("/");
-    }
-  }, [isLoaded, isSignedIn, user, router]);
+  }, [isLoaded, isSignedIn, router]);
 
   useEffect(() => {
     if (isLoaded && isSignedIn && user) {
