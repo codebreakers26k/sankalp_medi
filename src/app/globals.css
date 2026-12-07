@@ -58,6 +58,16 @@ html {
   scroll-behavior: smooth;
 }
 
+:where(#home, #services, #reviews, #doctors, #about, #contact) {
+  scroll-margin-top: 6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

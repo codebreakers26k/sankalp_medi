@@ -5,7 +5,7 @@ import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar, ArrowLeft, Clock, User as UserIcon, X, Hospital, Activity, Mail, Phone, CheckCircle2, UserCheck, Sparkles, AlertCircle } from "lucide-react";
+import { Calendar, ArrowLeft, Clock, User as UserIcon, X, Hospital, Activity, Mail, Phone, Sparkles, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { SunMoonThemeToggle } from "@/components/ui/sun-moon-theme-toggle";
@@ -370,12 +370,15 @@ export default function BookAppointmentPage() {
 
       const data = await response.json();
 
-      if (response.ok) {
+      if (response.ok && data.emailSent) {
         setOtpSent(true);
         if (data.devOtp) {
           setDevOtp(data.devOtp);
         }
         setOtpNotice('OTP sent to your email. Please check your inbox or Spam folder.');
+      } else if (response.ok) {
+        setOtpSent(false);
+        setOtpError(data.message || 'Email delivery is unavailable. Please use your verified Clerk session.');
       } else {
         setOtpError(data.error || 'Failed to send OTP');
       }
@@ -450,8 +453,8 @@ export default function BookAppointmentPage() {
 
     // Show OTP modal
     setShowOTPModal(true);
-    
-    // Automatically send OTP
+
+    // Every appointment must pass the email OTP verification flow.
     await sendOTP();
   };
 
@@ -969,57 +972,10 @@ export default function BookAppointmentPage() {
                 Booking consultation for <strong className="text-slate-900 dark:text-white">{formData.name}</strong> ({formData.email})
               </p>
 
-              {/* Clerk Instant Verification Box */}
-              {user && (
-                <div className="mb-5 p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-teal-500/10 to-blue-500/10 border border-emerald-500/30 dark:border-emerald-500/20">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
-                      <CheckCircle2 className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-zinc-900 dark:text-white">
-                          Verified via Clerk Auth
-                        </span>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                          Pre-Verified
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400 mt-0.5">
-                        Your Clerk session for <strong className="text-zinc-900 dark:text-white">{user.primaryEmailAddress?.emailAddress}</strong> is active and verified.
-                      </p>
-
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setOtpVerified(true);
-                          setShowOTPModal(false);
-                          await completeAppointmentBooking();
-                        }}
-                        disabled={loading}
-                        className="mt-3 w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2"
-                      >
-                        <UserCheck className="w-4 h-4" />
-                        <span>{loading ? "Confirming..." : "Instant Confirm with Clerk (No Code Needed)"}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="relative my-4 flex items-center justify-center">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-zinc-200 dark:border-zinc-700" />
-                </div>
-                <span className="relative bg-white dark:bg-zinc-900 px-3 text-[10px] uppercase tracking-wider text-zinc-400 font-bold">
-                  Or Confirm With 6-Digit Code
-                </span>
-              </div>
-
               {/* Spam folder tip */}
-              <div className="mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
+              {otpSent && <div className="mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
                 ⚠️ <strong>Note:</strong> We sent the OTP to <strong>{formData.email}</strong>. If not in primary inbox, check your <strong>Spam / Junk</strong> folder.
-              </div>
+              </div>}
 
               {/* Dev / Quick Access Auto-Fill Banner */}
               {devOtp && (

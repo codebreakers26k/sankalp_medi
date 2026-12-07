@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useUser, useClerk } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import { motion, useInView, AnimatePresence } from "framer-motion";
+import { motion, useInView } from "framer-motion";
 import {
   Hospital,
   Calendar,
@@ -18,7 +18,6 @@ import {
   Star,
   HeartPulse,
   Stethoscope,
-  LayoutDashboard,
   ChevronRight,
   Brain,
   Scan,
@@ -26,13 +25,10 @@ import {
   FileText,
   Award,
   ShieldCheck,
-  PhoneCall,
   Sparkles,
   MapPin,
   Check,
   RotateCw,
-  Menu,
-  X,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -47,7 +43,7 @@ import FileUpload from "@/components/kokonutui/file-upload";
 import AIMessageQueue from "@/components/kokonutui/ai-message-queue";
 import AIAttachment from "@/components/kokonutui/ai-attachment";
 import { useTheme } from "@/components/theme-provider";
-import { SunMoonThemeToggle } from "@/components/ui/sun-moon-theme-toggle";
+import FloatingCapsuleNavbar from "@/components/floating-capsule-navbar";
 
 // ── Animation Helpers ─────────────────────────────────────────────────────────
 const EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -287,20 +283,11 @@ const DOCTORS = [
 // ── Main Page Component ───────────────────────────────────────────────────────
 export default function HomePage() {
   const { isLoaded, isSignedIn, user } = useUser();
-  const { signOut } = useClerk();
   const router = useRouter();
   const { isDark } = useTheme();
   const role = user?.publicMetadata?.role as string | undefined;
-  const [scrolled, setScrolled] = useState(false);
   const [activeDept, setActiveDept] = useState("Primary Care");
   const [isPassFlipped, setIsPassFlipped] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   // Redirect admin and doctor away from landing page
   useEffect(() => {
@@ -334,207 +321,16 @@ export default function HomePage() {
     { name: "Dermatology", icon: Brain },
   ];
 
-  const getDashboardLink = () => {
-    if (role === "admin") return "/admin";
-    if (role === "doctor") return "/doctor";
-    return "/dashboard";
-  };
-
   return (
     <div
       className={`min-h-screen ${
         isDark ? "bg-[#090D16] text-zinc-100" : "bg-[#FAF8F5] text-zinc-900"
       } overflow-x-hidden font-sans transition-colors duration-300 relative`}
     >
-      {/* ── Navbar ──────────────────────────────────────────────────────── */}
-      <header
-        className={`fixed top-0 inset-x-0 z-40 transition-all duration-300 ${
-          scrolled
-            ? isDark
-              ? "bg-[#090D16]/95 border-b border-zinc-800 backdrop-blur-md"
-              : "bg-[#FAF8F5]/95 border-b border-[#EBE5DC] backdrop-blur-md"
-            : "bg-transparent"
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          {/* Logo matching inspiration: Medical cross icon + "medical logo" */}
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#314E43] flex items-center justify-center text-white shadow-xs">
-              <span className="font-bold text-base leading-none">✚</span>
-            </div>
-            <span
-              className={`font-semibold text-lg tracking-tight ${
-                isDark ? "text-white" : "text-[#1E293B]"
-              }`}
-            >
-              Medical Logo
-            </span>
-          </Link>
-
-          {/* Nav links matching inspiration */}
-          <nav className="hidden md:flex items-center gap-7">
-            {["Doctors", "Services", "About", "Reviews"].map((item) => (
-              <a
-                key={item}
-                href={`#${item.toLowerCase()}`}
-                className={`text-sm font-medium transition-colors ${
-                  isDark
-                    ? "text-zinc-400 hover:text-white"
-                    : "text-zinc-600 hover:text-zinc-950"
-                }`}
-              >
-                {item}
-              </a>
-            ))}
-            <a
-              href="#contact"
-              className={`text-sm font-medium transition-colors flex items-center gap-1 ${
-                isDark
-                  ? "text-zinc-400 hover:text-white"
-                  : "text-zinc-600 hover:text-zinc-950"
-              }`}
-            >
-              <PhoneCall className="w-3.5 h-3.5 text-zinc-400" />
-              Contact
-            </a>
-          </nav>
-
-          {/* Action buttons + SunMoonThemeToggle + KokonutUI ProfileDropdown + Mobile Menu Button */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <SunMoonThemeToggle size={36} />
-            {isSignedIn ? (
-              <>
-                <Link
-                  href={getDashboardLink()}
-                  className={`hidden sm:flex items-center gap-1.5 text-sm font-medium transition-colors mr-1 ${
-                    isDark
-                      ? "text-zinc-300 hover:text-white"
-                      : "text-zinc-700 hover:text-zinc-900"
-                  }`}
-                >
-                  <LayoutDashboard className="h-4 w-4 text-zinc-500" />
-                  Dashboard
-                </Link>
-                {/* KokonutUI ProfileDropdown for authenticated user */}
-                <ProfileDropdown
-                  accounts={[
-                    {
-                      id: "current-user",
-                      name: user?.fullName || "Patient Account",
-                      email: user?.primaryEmailAddress?.emailAddress || "patient@mediqueue.org",
-                      plan: role === "admin" ? "Admin" : role === "doctor" ? "Doctor" : "Patient Pass",
-                    },
-                  ]}
-                  onSignOut={async () => {
-                    try {
-                      await signOut({ redirectUrl: "/" });
-                    } catch {
-                      router.push("/");
-                    }
-                  }}
-                />
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/sign-in"
-                  className={`hidden sm:inline-block text-sm font-medium transition-colors px-3 py-2 ${
-                    isDark
-                      ? "text-zinc-300 hover:text-white"
-                      : "text-zinc-700 hover:text-zinc-950"
-                  }`}
-                >
-                  Sign In
-                </Link>
-                <Link
-                  href="/book-appointment"
-                  className="px-3 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-semibold text-white shadow-sm transition-all hover:opacity-95 hover:scale-[1.02] whitespace-nowrap"
-                  style={{ background: "#1F2D3D" }}
-                >
-                  Book Appointment
-                </Link>
-              </>
-            )}
-
-            {/* Mobile Hamburger Toggle */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className={`md:hidden p-2 rounded-xl transition-colors cursor-pointer ${
-                isDark ? "hover:bg-zinc-800 text-zinc-300" : "hover:bg-zinc-200/60 text-zinc-700"
-              }`}
-              aria-label="Toggle navigation menu"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Navigation Drawer */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className={`md:hidden border-b px-4 py-4 space-y-3 transition-colors ${
-                isDark
-                  ? "bg-[#090D16]/95 border-zinc-800 text-zinc-200"
-                  : "bg-[#FAF8F5]/98 border-[#EBE5DC] text-zinc-800"
-              } backdrop-blur-xl shadow-xl`}
-            >
-              <nav className="flex flex-col gap-1">
-                {["Doctors", "Services", "About", "Reviews"].map((item) => (
-                  <a
-                    key={item}
-                    href={`#${item.toLowerCase()}`}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                      isDark
-                        ? "hover:bg-zinc-800/80 hover:text-white"
-                        : "hover:bg-[#EBE5DC]/60 hover:text-zinc-950"
-                    }`}
-                  >
-                    {item}
-                  </a>
-                ))}
-                <a
-                  href="#contact"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
-                    isDark
-                      ? "hover:bg-zinc-800/80 hover:text-white"
-                      : "hover:bg-[#EBE5DC]/60 hover:text-zinc-950"
-                  }`}
-                >
-                  <PhoneCall className="w-4 h-4 text-emerald-500" />
-                  Contact
-                </a>
-                {!isSignedIn && (
-                  <Link
-                    href="/sign-in"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="mt-2 px-4 py-2.5 rounded-xl text-center text-sm font-medium border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    Sign In
-                  </Link>
-                )}
-                {isSignedIn && (
-                  <Link
-                    href={getDashboardLink()}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="mt-2 px-4 py-2.5 rounded-xl text-center text-sm font-medium bg-[#314E43] text-white"
-                  >
-                    Go to Dashboard
-                  </Link>
-                )}
-              </nav>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </header>
+      <FloatingCapsuleNavbar />
 
       {/* ── Hero Section (Faithfully matching the inspiration layout) ─────── */}
-      <section className="relative pt-28 pb-16 px-4 sm:px-6 lg:px-8">
+      <section id="home" className="relative scroll-mt-24 pt-28 pb-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           <div className="grid lg:grid-cols-12 gap-10 items-center">
             {/* Left column: Typography, Tagline, CTAs, Ratings */}
