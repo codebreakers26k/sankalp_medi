@@ -50,7 +50,7 @@ const emptyForm = {
 };
 
 export default function AdminHospitalsPage() {
-  const { isLoaded, isSignedIn, user } = useUser();
+  const { isLoaded, isSignedIn } = useUser();
   const { signOut } = useClerk();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -69,12 +69,11 @@ export default function AdminHospitalsPage() {
   useEffect(() => {
     if (!isLoaded) return;
     if (!isSignedIn) { router.push("/sign-in"); return; }
-    if ((user?.publicMetadata?.role as string) !== "admin") router.push("/");
-  }, [isLoaded, isSignedIn, user, router]);
+  }, [isLoaded, isSignedIn, router]);
 
   useEffect(() => {
-    if (isLoaded && isSignedIn && (user?.publicMetadata?.role as string) === "admin") fetchHospitals();
-  }, [isLoaded, isSignedIn, user]);
+    if (isLoaded && isSignedIn) fetchHospitals();
+  }, [isLoaded, isSignedIn]);
 
   const fetchHospitals = async () => {
     setLoading(true);

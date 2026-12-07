@@ -63,7 +63,7 @@ const SPECIALIZATIONS = [
 ];
 
 export default function AdminDoctorsPage() {
-  const { isLoaded, isSignedIn, user } = useUser();
+  const { isLoaded, isSignedIn } = useUser();
   const { signOut } = useClerk();
   const router = useRouter();
 
@@ -86,15 +86,14 @@ export default function AdminDoctorsPage() {
   useEffect(() => {
     if (!isLoaded) return;
     if (!isSignedIn) { router.push("/sign-in"); return; }
-    if ((user?.publicMetadata?.role as string) !== "admin") router.push("/");
-  }, [isLoaded, isSignedIn, user, router]);
+  }, [isLoaded, isSignedIn, router]);
 
   useEffect(() => {
-    if (isLoaded && isSignedIn && (user?.publicMetadata?.role as string) === "admin") {
+    if (isLoaded && isSignedIn) {
       fetchHospitals();
       fetchDoctors();
     }
-  }, [isLoaded, isSignedIn, user]);
+  }, [isLoaded, isSignedIn]);
 
   useEffect(() => {
     let list = doctors;

@@ -7,7 +7,7 @@
 - Spring Security with Clerk JWT validation and role checks
 - PostgreSQL through Spring JDBC
 - Flyway-managed canonical schema
-- Java email, OTP, QR-code, queue, appointment, admin, doctor, and AI-triage services
+- Java email, OTP, QR-code, queue, appointment, admin, and doctor services
 - Supabase Storage accessed only by the Java backend
 
 ## Completed flows

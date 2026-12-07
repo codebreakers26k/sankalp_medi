@@ -20,7 +20,6 @@ import {
   LogOut,
   ShieldCheck,
   HeartPulse,
-  Sparkles,
   Clock,
   Plus,
 } from "lucide-react";
@@ -39,7 +38,7 @@ export default function AdminDashboardPage() {
   const [analytics, setAnalytics] = useState({ avgWaitTime: 0, patientsServed: 0, peakTraffic: "2-4 PM", appointmentRate: 0 });
   const [hospitals, setHospitals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [aiAlerts, setAiAlerts] = useState<string[]>([]);
+  const [queueAlerts, setQueueAlerts] = useState<string[]>([]);
   const [counterModal, setCounterModal] = useState<{ open: boolean; hospital: any | null }>({ open: false, hospital: null });
 
   const handleSignOut = async () => {
@@ -56,13 +55,10 @@ export default function AdminDashboardPage() {
       router.push("/sign-in");
       return;
     }
-    if ((user?.publicMetadata?.role as string) !== "admin") {
-      router.push("/");
-    }
-  }, [isLoaded, isSignedIn, user, router]);
+  }, [isLoaded, isSignedIn, router]);
 
   useEffect(() => {
-    if (isLoaded && isSignedIn && (user?.publicMetadata?.role as string) === "admin") {
+    if (isLoaded && isSignedIn) {
       fetchAll();
       const refresh = window.setInterval(fetchAll, 15_000);
       return () => window.clearInterval(refresh);
@@ -79,7 +75,7 @@ export default function AdminDashboardPage() {
       setAnalytics(data.analytics);
       const queueData = data.queue || [];
 
-      // AI: check queue overload per hospital
+      // Rule-based queue overload warning per hospital.
       const alerts: string[] = [];
       (data.hospitals || []).forEach((h: any) => {
         const hQueue = queueData.filter((q: any) => q.hospital_id === h.id).length;
@@ -87,7 +83,7 @@ export default function AdminDashboardPage() {
           alerts.push(`Queue overload at ${h.name} (${hQueue} waiting). Consider opening an additional counter.`);
         }
       });
-      setAiAlerts(alerts);
+      setQueueAlerts(alerts);
 
       setHospitals(data.hospitals || []);
     } catch (error) {
@@ -97,7 +93,7 @@ export default function AdminDashboardPage() {
     }
   };
 
-  if (!isLoaded || !isSignedIn || (user?.publicMetadata?.role as string) !== "admin") {
+  if (!isLoaded || !isSignedIn) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5]">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#2563EB]"></div>
@@ -275,9 +271,9 @@ export default function AdminDashboardPage() {
           </Link>
         </div>
 
-        {/* AI Alerts Banner */}
+        {/* Queue overload alerts */}
         <AnimatePresence>
-          {aiAlerts.map((alert, i) => (
+          {queueAlerts.map((alert, i) => (
             <motion.div
               key={i}
               initial={{ opacity: 0, y: -10 }}
@@ -288,7 +284,7 @@ export default function AdminDashboardPage() {
               <Bell className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
               <p className="text-xs sm:text-sm font-medium text-amber-900 flex-1">{alert}</p>
               <button
-                onClick={() => setAiAlerts(a => a.filter((_, j) => j !== i))}
+                onClick={() => setQueueAlerts(a => a.filter((_, j) => j !== i))}
                 className="text-amber-500 hover:text-amber-700"
               >
                 <X className="h-4 w-4" />

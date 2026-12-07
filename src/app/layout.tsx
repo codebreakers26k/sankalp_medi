@@ -7,7 +7,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "MediQueue Pro — Smart Hospital Queue Management System",
   description:
-    "Experience seamless hospital visits with intelligent queue tracking, appointment booking, and digital waiting rooms. AI-powered healthcare platform.",
+    "Experience seamless hospital visits with real-time queue tracking, appointment booking, and digital waiting rooms.",
   keywords: [
     "hospital queue management",
     "appointment booking",
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "MediQueue Pro — Smart Hospital Queue Management",
     description:
-      "AI-powered hospital queue management with real-time updates, appointment booking, and digital waiting rooms.",
+      "Hospital queue management with real-time updates, appointment booking, and digital waiting rooms.",
     type: "website",
   },
 };

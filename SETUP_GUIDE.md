@@ -1,6 +1,6 @@
 # MediQueue Setup
 
-MediQueue has a Next.js/React interface and a Java 17 Spring Boot backend. All business logic, database access, authentication enforcement, email, storage uploads, queue operations, appointments, and AI triage run through Spring Boot.
+MediQueue has a Next.js/React interface and a Java 17 Spring Boot backend. All business logic, database access, authentication enforcement, email, storage uploads, queue operations, and appointments run through Spring Boot.
 
 ## Requirements
 

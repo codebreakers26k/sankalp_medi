@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Keep generated AI-agent instructions out of the application repository.
+  // Keep generated agent instructions out of the application repository.
   agentRules: false,
 };
 
