@@ -8,7 +8,6 @@ import { LayoutDashboard, Menu, X } from "lucide-react";
 
 import ProfileDropdown from "@/components/kokonutui/profile-dropdown";
 import { useTheme } from "@/components/theme-provider";
-import { SunMoonThemeToggle } from "@/components/ui/sun-moon-theme-toggle";
 
 const NAV_ITEMS = [
   { label: "Home", id: "home" },
@@ -222,7 +221,6 @@ export default function FloatingCapsuleNavbar() {
         </nav>
 
         <div className="hidden shrink-0 items-center gap-2 min-[1081px]:flex">
-          <SunMoonThemeToggle size={38} />
           {isLoaded && isSignedIn && user ? (
             <>
               <Link
@@ -317,11 +315,6 @@ export default function FloatingCapsuleNavbar() {
         </nav>
 
         <div className={`mt-auto space-y-4 border-t pt-5 ${isDark ? "border-white/10" : "border-[#273C33]/12"}`}>
-          <div className="flex min-h-11 items-center justify-between">
-            <span className="text-sm font-medium">Appearance</span>
-            <SunMoonThemeToggle size={40} />
-          </div>
-
           {isLoaded && isSignedIn ? (
             <>
               <Link

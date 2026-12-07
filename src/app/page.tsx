@@ -5,9 +5,13 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import {
+  Activity,
+  Brain,
   Check,
   ChevronDown,
+  Dna,
   Globe,
+  HeartPulse,
   Linkedin,
   Phone,
   QrCode,
@@ -25,8 +29,8 @@ import { useTheme } from "@/components/theme-provider";
 const MedicalNetwork3D = dynamic(() => import("@/components/MedicalNetwork3D"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-[380px] sm:h-[440px] flex flex-col items-center justify-center text-cyan-600 dark:text-cyan-400">
-      <div className="w-10 h-10 rounded-full border-2 border-cyan-500/25 border-t-cyan-500 animate-spin mb-3" />
+    <div className="w-full h-[380px] sm:h-[440px] flex flex-col items-center justify-center text-slate-500 dark:text-slate-400">
+      <div className="w-10 h-10 rounded-full border-2 border-sky-500/25 border-t-sky-500 animate-spin mb-3" />
       <p className="text-xs font-medium tracking-wide opacity-80">Loading 3D Healthcare Model...</p>
     </div>
   ),
@@ -48,7 +52,7 @@ const PHOTOS = {
   doctorHero: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=800",
   doctorSarah: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
   doctorMarcus: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=400",
-  doctorElena: "https://images.unsplash.com/photo-1594824813637-2354c41461ff?auto=format&fit=crop&q=80&w=400",
+  doctorElena: "https://images.unsplash.com/photo-1678695972687-033fa0bdbac9?auto=format&fit=crop&q=80&w=400",
   patientFemale: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120",
   patientMale: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=120",
 };
@@ -77,11 +81,11 @@ const DOTTED_MAP_ROWS: Array<[number, number, number]> = [
 ];
 
 const MAP_PINS = [
-  { top: "24%", left: "14%", src: PHOTOS.doctorMarcus, alt: "Dr. Marcus Vance" },
-  { top: "14%", left: "49%", src: PHOTOS.doctorSarah, alt: "Dr. Sarah Jenkins" },
-  { top: "30%", left: "73%", src: PHOTOS.doctorElena, alt: "Dr. Elena Rostova" },
-  { top: "68%", left: "26%", src: PHOTOS.patientFemale, alt: "Patient Care Node" },
-  { top: "62%", left: "80%", src: PHOTOS.patientMale, alt: "Partner Clinic Node" },
+  { top: "24%", left: "14%", label: "Neurology", Icon: Brain, color: "text-emerald-600 dark:text-emerald-400" },
+  { top: "14%", left: "49%", label: "Cardiology", Icon: HeartPulse, color: "text-rose-500 dark:text-rose-400" },
+  { top: "30%", left: "73%", label: "Pathology", Icon: Dna, color: "text-sky-600 dark:text-sky-400" },
+  { top: "68%", left: "26%", label: "Pulmonology", Icon: Activity, color: "text-teal-600 dark:text-teal-400" },
+  { top: "62%", left: "80%", label: "General Care", Icon: Stethoscope, color: "text-[#0D7A64] dark:text-emerald-400" },
 ];
 
 const TREATMENTS = [
@@ -182,27 +186,6 @@ const FAQS = [
   {
     q: "Can I activate emergency priority if urgent care is needed?",
     a: "Yes. Patients requiring immediate attention can trigger Emergency Care from the Patient Portal or Join Queue page to receive #1 priority intake.",
-  },
-];
-
-const INSIGHTS = [
-  {
-    tag: "Patient Flow",
-    title: "How Digital Queues Cut Waiting Room Congestion",
-    date: "5 min read",
-    image: PHOTOS.doctorSarah,
-  },
-  {
-    tag: "Preventive Care",
-    title: "Preparing for Your Cardiology Consultation Online",
-    date: "4 min read",
-    image: PHOTOS.doctorMarcus,
-  },
-  {
-    tag: "Hospital Tech",
-    title: "Contactless QR Check-In for Faster OPD Intake",
-    date: "3 min read",
-    image: PHOTOS.doctorElena,
   },
 ];
 
@@ -463,16 +446,29 @@ export default function HomePage() {
                   )}
                 </svg>
 
-                {/* Floating Doctor Avatar Pins */}
-                {MAP_PINS.map((pin) => (
+                {/* Floating Neurology & Medical Specialty Symbol Pins */}
+                {MAP_PINS.map(({ top, left, label, Icon, color }) => (
                   <div
-                    key={pin.alt}
-                    style={{ top: pin.top, left: pin.left }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden shadow-md ring-2 ${
-                      isDark ? "ring-zinc-900" : "ring-white"
+                    key={label}
+                    style={{ top, left }}
+                    title={label}
+                    aria-label={label}
+                    className={`group absolute -translate-x-1/2 -translate-y-1/2 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shadow-md border transition-transform duration-200 hover:scale-110 ${
+                      isDark
+                        ? "bg-zinc-900/95 border-emerald-500/30 ring-2 ring-zinc-950"
+                        : "bg-white border-emerald-100 ring-2 ring-white"
                     }`}
                   >
-                    <img src={pin.src} alt={pin.alt} className="w-full h-full object-cover object-top" />
+                    <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${color}`} />
+                    <span
+                      className={`pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -bottom-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap shadow-xs border ${
+                        isDark
+                          ? "bg-zinc-900 border-zinc-800 text-zinc-200"
+                          : "bg-white border-zinc-200 text-[#0F241F]"
+                      }`}
+                    >
+                      {label}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -486,7 +482,7 @@ export default function HomePage() {
             whileInView="visible"
             custom={1}
             viewport={{ once: true }}
-            className="lg:col-span-6"
+            className="lg:col-span-6 relative z-20"
           >
             <h2
               className={`text-3xl sm:text-4xl font-semibold tracking-tight leading-[1.12] mb-4 ${
@@ -989,57 +985,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ── 9. Latest Insights ────────────────────────────────────────────── */}
-      <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-5xl mx-auto">
-          <div className="flex items-center justify-between gap-4 mb-8">
-            <h2 className={`text-2xl sm:text-3xl font-semibold tracking-tight ${isDark ? "text-white" : "text-[#0F241F]"}`}>
-              Latest Insights
-            </h2>
-            <Link
-              href="/digital-waiting-room"
-              className={`inline-flex items-center px-4 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
-                isDark
-                  ? "border-zinc-700 text-zinc-200 hover:bg-zinc-800"
-                  : "border-zinc-300 text-zinc-700 hover:border-[#0D7A64] hover:text-[#0D7A64]"
-              }`}
-            >
-              Check out more
-            </Link>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-6">
-            {INSIGHTS.map((post) => (
-              <Link
-                key={post.title}
-                href="/book-appointment"
-                className={`group rounded-2xl border overflow-hidden transition-all hover:shadow-md ${
-                  isDark ? "bg-zinc-900 border-zinc-800" : "bg-white border-[#E5EEEC]"
-                }`}
-              >
-                <div className="aspect-[16/10] overflow-hidden bg-zinc-100 dark:bg-zinc-800">
-                  <img
-                    src={post.image}
-                    alt={post.title}
-                    className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <div className="p-4">
-                  <div className="flex items-center justify-between text-[10px] mb-1.5">
-                    <span className="font-semibold text-[#0D7A64] dark:text-emerald-400">{post.tag}</span>
-                    <span className="text-zinc-400">{post.date}</span>
-                  </div>
-                  <h3 className={`text-xs sm:text-sm font-bold leading-snug ${isDark ? "text-white" : "text-[#0F241F]"}`}>
-                    {post.title}
-                  </h3>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── 10. Footer (#contact) ─────────────────────────────────────────── */}
+      {/* ── 9. Footer (#contact) ─────────────────────────────────────────── */}
       <footer
         id="contact"
         className={`scroll-mt-24 py-14 px-4 sm:px-6 lg:px-8 border-t text-xs ${
