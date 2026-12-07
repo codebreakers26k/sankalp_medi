@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { useUser } from "@clerk/nextjs";
 import { motion } from "framer-motion";
 import {
   Activity,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 
 import FloatingCapsuleNavbar from "@/components/floating-capsule-navbar";
+import HeroLiveQueueWidget from "@/components/HeroLiveQueueWidget";
 import CardFlip, { QR_SIZE, buildQrPath } from "@/components/kokonutui/card-flip";
 import { useTheme } from "@/components/theme-provider";
 
@@ -296,6 +298,7 @@ function MedicalPassBack() {
 
 export default function HomePage() {
   const { isDark } = useTheme();
+  const { isLoaded, isSignedIn } = useUser();
   const [activeWorkTab, setActiveWorkTab] = useState<WorkTabKey>("virtual");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [isPassFlipped, setIsPassFlipped] = useState(false);
@@ -366,21 +369,29 @@ export default function HomePage() {
                 Join MediQueue members to book appointments and join live OPD queues without waiting room bottlenecks.*
               </p>
 
-              <div className="flex flex-wrap items-center gap-4">
-                <Link
-                  href="/book-appointment"
-                  className="px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-white bg-[#0D7A64] hover:bg-[#0A6250] shadow-xs transition-all hover:scale-[1.02]"
-                >
-                  Request an appointment
-                </Link>
-                <Link
-                  href="/join-queue"
-                  className={`text-xs sm:text-sm font-semibold transition-colors px-1 py-2 ${
-                    isDark ? "text-zinc-200 hover:text-emerald-400" : "text-[#0F241F] hover:text-[#0D7A64]"
-                  }`}
-                >
-                  Join live queue
-                </Link>
+              <div className="space-y-4">
+                <div>
+                  <Link
+                    href="/book-appointment"
+                    className="inline-flex items-center px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-white bg-[#0D7A64] hover:bg-[#0A6250] shadow-xs transition-all hover:scale-[1.02]"
+                  >
+                    Request an appointment
+                  </Link>
+                </div>
+
+                {isLoaded && isSignedIn ? (
+                  <HeroLiveQueueWidget />
+                ) : (
+                  <div>
+                    <Link
+                      href="/digital-waiting-room"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold border border-[#DCEAE5] bg-[#F7FAF9] text-[#0F241F] hover:border-[#0D7A64] hover:text-[#0D7A64] transition-colors"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      Live Queue
+                    </Link>
+                  </div>
+                )}
               </div>
             </motion.div>
 
