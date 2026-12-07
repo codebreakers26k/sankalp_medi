@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClerk, useUser } from "@clerk/nextjs";
 import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
 import { LayoutDashboard, Menu, X } from "lucide-react";
 
 import ProfileDropdown from "@/components/kokonutui/profile-dropdown";
@@ -11,10 +12,10 @@ import { SunMoonThemeToggle } from "@/components/ui/sun-moon-theme-toggle";
 
 const NAV_ITEMS = [
   { label: "Home", id: "home" },
+  { label: "About", id: "about" },
   { label: "Services", id: "services" },
   { label: "Reviews", id: "reviews" },
   { label: "Doctors", id: "doctors" },
-  { label: "About", id: "about" },
   { label: "Contact", id: "contact" },
 ] as const;
 
@@ -24,15 +25,15 @@ export default function FloatingCapsuleNavbar() {
   const { isLoaded, isSignedIn, user } = useUser();
   const { signOut } = useClerk();
   const { isDark } = useTheme();
+  const reducedMotion = useReducedMotion();
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState<SectionId>("home");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const activeRef = useRef<SectionId>("home");
-  const candidateRef = useRef<SectionId>("home");
-  const stabilityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollLockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollEndHandlerRef = useRef<(() => void) | null>(null);
   const scrollSpyLockedRef = useRef(false);
+  const rafRef = useRef<number | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -40,50 +41,66 @@ export default function FloatingCapsuleNavbar() {
   const dashboardHref = role === "admin" ? "/admin" : role === "doctor" ? "/doctor" : "/dashboard";
 
   const commitActiveSection = useCallback((section: SectionId) => {
+    if (activeRef.current === section) return;
     activeRef.current = section;
-    candidateRef.current = section;
     setActiveSection(section);
   }, []);
 
   const detectActiveSection = useCallback(() => {
-    setScrolled(window.scrollY >= 40);
+    const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    setScrolled(scrollY >= 40);
     if (scrollSpyLockedRef.current) return;
 
     const atDocumentBottom =
-      window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 6;
+      scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24;
     let detected: SectionId = atDocumentBottom ? "contact" : "home";
 
-    if (!atDocumentBottom) {
-      const marker = window.scrollY + window.innerHeight * 0.25;
-      for (const item of NAV_ITEMS) {
-        const section = document.getElementById(item.id);
-        if (section && section.offsetTop <= marker) detected = item.id;
+    if (!atDocumentBottom && scrollY > 10) {
+      const marker = scrollY + Math.min(200, window.innerHeight * 0.28);
+      const positionedSections = NAV_ITEMS.map((item) => {
+        const el = document.getElementById(item.id);
+        if (!el) return null;
+        return {
+          id: item.id,
+          top: el.getBoundingClientRect().top + scrollY,
+        };
+      })
+        .filter((entry): entry is { id: SectionId; top: number } => entry !== null)
+        .sort((a, b) => a.top - b.top);
+
+      for (const section of positionedSections) {
+        if (section.top <= marker) detected = section.id;
       }
     }
 
-    if (detected === activeRef.current || detected === candidateRef.current) return;
-    candidateRef.current = detected;
-    if (stabilityTimerRef.current) clearTimeout(stabilityTimerRef.current);
-    stabilityTimerRef.current = setTimeout(() => commitActiveSection(detected), 180);
+    commitActiveSection(detected);
   }, [commitActiveSection]);
+
+  const scheduleDetect = useCallback(() => {
+    if (rafRef.current !== null) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = null;
+      detectActiveSection();
+    });
+  }, [detectActiveSection]);
 
   useEffect(() => {
     const hash = window.location.hash.slice(1) as SectionId;
     if (NAV_ITEMS.some((item) => item.id === hash)) commitActiveSection(hash);
     detectActiveSection();
-    window.addEventListener("scroll", detectActiveSection, { passive: true });
-    window.addEventListener("resize", detectActiveSection);
+    window.addEventListener("scroll", scheduleDetect, { passive: true });
+    window.addEventListener("resize", scheduleDetect, { passive: true });
 
     return () => {
-      window.removeEventListener("scroll", detectActiveSection);
-      window.removeEventListener("resize", detectActiveSection);
-      if (stabilityTimerRef.current) clearTimeout(stabilityTimerRef.current);
+      window.removeEventListener("scroll", scheduleDetect);
+      window.removeEventListener("resize", scheduleDetect);
+      if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
       if (scrollLockTimerRef.current) clearTimeout(scrollLockTimerRef.current);
       if (scrollEndHandlerRef.current) {
         window.removeEventListener("scrollend", scrollEndHandlerRef.current);
       }
     };
-  }, [commitActiveSection, detectActiveSection]);
+  }, [commitActiveSection, detectActiveSection, scheduleDetect]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -111,7 +128,6 @@ export default function FloatingCapsuleNavbar() {
     const section = document.getElementById(id);
     if (!section) return;
 
-    if (stabilityTimerRef.current) clearTimeout(stabilityTimerRef.current);
     if (scrollLockTimerRef.current) clearTimeout(scrollLockTimerRef.current);
     if (scrollEndHandlerRef.current) {
       window.removeEventListener("scrollend", scrollEndHandlerRef.current);
@@ -134,19 +150,19 @@ export default function FloatingCapsuleNavbar() {
     };
     scrollEndHandlerRef.current = releaseScrollSpy;
     window.addEventListener("scrollend", releaseScrollSpy, { once: true });
-    scrollLockTimerRef.current = setTimeout(releaseScrollSpy, 1800);
+    scrollLockTimerRef.current = setTimeout(releaseScrollSpy, 1000);
   };
 
   const navLinkClass = (id: SectionId) => {
     const active = activeSection === id;
     return [
-      "flex min-h-10 items-center justify-center rounded-full px-3.5 text-[13px] font-medium",
-      "transition-[color,background-color,box-shadow] duration-300",
+      "relative flex min-h-10 items-center justify-center rounded-full px-3.5 text-[13px] font-medium",
+      "transition-colors duration-200",
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#607D6D] focus-visible:ring-offset-2",
       active
         ? isDark
-          ? "bg-[#F4F1E9] text-[#17332A] shadow-sm"
-          : "bg-[#1F2D29] text-[#FAF8F5] shadow-sm"
+          ? "text-[#17332A]"
+          : "text-[#FAF8F5]"
         : isDark
           ? "text-zinc-300 hover:bg-white/8 hover:text-white"
           : "text-[#43564D] hover:bg-[#E8E2D8]/70 hover:text-[#13221C]",
@@ -180,17 +196,29 @@ export default function FloatingCapsuleNavbar() {
         </Link>
 
         <nav aria-label="Primary navigation" className="mx-3 hidden items-center gap-1 min-[1081px]:flex">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => navigateToSection(item.id)}
-              aria-current={activeSection === item.id ? "location" : undefined}
-              className={navLinkClass(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigateToSection(item.id)}
+                aria-current={active ? "location" : undefined}
+                className={navLinkClass(item.id)}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="navbar-active-pill"
+                    transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }}
+                    className={`absolute inset-0 rounded-full shadow-sm ${
+                      isDark ? "bg-[#F4F1E9]" : "bg-[#1F2D29]"
+                    }`}
+                  />
+                )}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
         <div className="hidden shrink-0 items-center gap-2 min-[1081px]:flex">
@@ -270,17 +298,22 @@ export default function FloatingCapsuleNavbar() {
         </div>
 
         <nav aria-label="Mobile primary navigation" className="flex flex-col gap-1.5">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => navigateToSection(item.id)}
-              aria-current={activeSection === item.id ? "location" : undefined}
-              className={`${navLinkClass(item.id)} justify-start px-4 text-sm`}
-            >
-              {item.label}
-            </button>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigateToSection(item.id)}
+                aria-current={active ? "location" : undefined}
+                className={`${navLinkClass(item.id)} justify-start px-4 text-sm ${
+                  active ? (isDark ? "bg-[#F4F1E9]" : "bg-[#1F2D29]") : ""
+                }`}
+              >
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
         <div className={`mt-auto space-y-4 border-t pt-5 ${isDark ? "border-white/10" : "border-[#273C33]/12"}`}>
