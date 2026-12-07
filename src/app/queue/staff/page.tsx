@@ -15,12 +15,11 @@ import {
   MessageSquare,
   BarChart3,
   Settings,
-  ArrowLeft,
   Clock,
   Briefcase
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import Link from "next/link";
+import PortalNavbar, { QUEUE_NAV_LINKS } from "@/components/PortalNavbar";
 
 interface QueueCustomer {
   id: string;
@@ -208,27 +207,18 @@ export default function StaffDashboard() {
         />
       </div>
 
-      <header className="bg-white/70 backdrop-blur-xl border-b border-[#E5E7EB] sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
-            <Link href="/" className="flex items-center space-x-2 group">
-              <div className="p-2 bg-gray-50 rounded-full group-hover:bg-blue-50 transition-colors">
-                <ArrowLeft className="h-5 w-5 text-slate-500 group-hover:text-blue-600 transition-colors" />
-              </div>
-              <span className="text-slate-600 font-medium group-hover:text-slate-900 transition-colors">Back</span>
-            </Link>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Staff Portal
-            </h1>
-            <div className="flex items-center gap-3">
-              <Button variant="outline" size="sm" className="hidden md:flex rounded-xl bg-white shadow-sm hover:bg-slate-50">
-                <Settings className="h-4 w-4 mr-2 text-slate-500" />
-                Settings
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PortalNavbar
+        links={QUEUE_NAV_LINKS}
+        activeKey="staff"
+        brandSub="Staff"
+        showProfile={false}
+        rightAction={
+          <Button variant="outline" size="sm" className="hidden md:flex rounded-full bg-white/85 border-[#273C33]/15 text-xs">
+            <Settings className="h-3.5 w-3.5 mr-1.5 text-zinc-500" />
+            Settings
+          </Button>
+        }
+      />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="mb-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">

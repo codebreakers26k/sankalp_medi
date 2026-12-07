@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Users, Clock, AlertTriangle, TrendingUp, Activity, ArrowLeft } from "lucide-react";
+import { Users, Clock, AlertTriangle, TrendingUp, Activity } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import Link from "next/link";
+import PortalNavbar, { QUEUE_NAV_LINKS } from "@/components/PortalNavbar";
 
 interface QueueCustomer {
   id: string;
@@ -130,22 +130,7 @@ export default function LiveQueuePage() {
         />
       </div>
 
-      <header className="bg-white/70 backdrop-blur-xl border-b border-[#E5E7EB] sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
-            <Link href="/" className="flex items-center space-x-2 group">
-              <div className="p-2 bg-gray-50 rounded-full group-hover:bg-blue-50 transition-colors">
-                <ArrowLeft className="h-5 w-5 text-slate-500 group-hover:text-blue-600 transition-colors" />
-              </div>
-              <span className="text-slate-600 font-medium group-hover:text-slate-900 transition-colors">Back</span>
-            </Link>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Platform Status
-            </h1>
-            <div className="w-24"></div>
-          </div>
-        </div>
-      </header>
+      <PortalNavbar links={QUEUE_NAV_LINKS} activeKey="live" brandSub="Live" showProfile={false} />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Header */}

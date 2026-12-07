@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useUser, useClerk } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -9,7 +9,6 @@ import {
   Calendar,
   Activity,
   Clock,
-  LogOut,
   Stethoscope,
   QrCode,
   Quote,
@@ -26,9 +25,8 @@ import { motion, AnimatePresence } from "framer-motion";
 
 // ── KokonutUI Components ──────────────────────────────────────────────────────
 import CardFlip, { QR_SIZE, buildQrPath } from "@/components/kokonutui/card-flip";
-import ProfileDropdown from "@/components/kokonutui/profile-dropdown";
+import PortalNavbar, { DOCTOR_NAV_LINKS } from "@/components/PortalNavbar";
 import { useTheme } from "@/components/theme-provider";
-import ThemePullCord from "@/components/theme-pull-cord";
 
 // ── Medical Quotes ────────────────────────────────────────────────────────────
 const MEDICAL_QUOTES = [
@@ -230,7 +228,6 @@ function DoctorCardBack({ doctor, user }: { doctor: any; user: any }) {
 // ── Main Doctor Portal Landing Page ───────────────────────────────────────────
 export default function DoctorLandingPage() {
   const { user, isLoaded, isSignedIn } = useUser();
-  const { signOut } = useClerk();
   const router = useRouter();
   const { isDark } = useTheme();
 
@@ -243,14 +240,6 @@ export default function DoctorLandingPage() {
     todayAppointments: 0,
     patientsServed: 0,
   });
-
-  const handleSignOut = async () => {
-    try {
-      await signOut({ redirectUrl: "/" });
-    } catch {
-      window.location.href = "/" ;
-    }
-  };
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -333,78 +322,26 @@ export default function DoctorLandingPage() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] dark:bg-[#090D16] text-zinc-900 dark:text-zinc-100 transition-colors duration-300 relative">
-      {/* ── KokonutUI PullCord: Hanging on Doctor Landing Page Only ── */}
-      <ThemePullCord fixed={true} />
-
-      {/* ── Navigation Header ─────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 backdrop-blur-md bg-[#FAF8F5]/90 dark:bg-[#090D16]/90 border-b border-[#ECE5DB] dark:border-zinc-800 transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20 pr-12 sm:pr-20">
-            {/* Left Brand */}
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#314E43] flex items-center justify-center text-white shadow-xs">
-                <span className="font-bold text-base leading-none">✚</span>
-              </div>
-              <div>
-                <span className="font-semibold text-base sm:text-lg tracking-tight block leading-none text-[#1E293B] dark:text-white">
-                  Doctor Portal
-                </span>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6F7F77] dark:text-zinc-400">
-                  Physician Suite · OPD Room 204
-                </span>
-              </div>
-            </div>
-
-            {/* Center Quick Links */}
-            <nav className="hidden lg:flex items-center gap-6 text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-              <Link href="/doctor/queue" className="hover:text-blue-600 dark:hover:text-white transition-colors">
-                Live Queue
-              </Link>
-              <Link href="/doctor/appointments" className="hover:text-blue-600 dark:hover:text-white transition-colors">
-                Appointments
-              </Link>
-              <Link href="/doctor/history" className="hover:text-blue-600 dark:hover:text-white transition-colors">
-                History
-              </Link>
-              <Link href="/doctor/analytics" className="hover:text-blue-600 dark:hover:text-white transition-colors">
-                Analytics
-              </Link>
-              <Link href="/doctor/calendar" className="hover:text-blue-600 dark:hover:text-white transition-colors">
-                Calendar
-              </Link>
-            </nav>
-
-            {/* Right: Duty Pill + Profile + Logout */}
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-[#E8EFEA] dark:bg-emerald-950/40 border-[#D6E5DC] dark:border-emerald-800 text-[#2D5A46] dark:text-emerald-400">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Duty Active</span>
-              </div>
-
-              <ProfileDropdown
-                accounts={[
-                  {
-                    id: "doctor",
-                    name: doctorInfo?.name || user?.fullName || "Dr. Marcus Vance",
-                    email: user?.primaryEmailAddress?.emailAddress || "doctor@mediqueue.org",
-                    plan: "Attending Physician",
-                  },
-                ]}
-                onSignOut={handleSignOut}
-              />
-
-              <button
-                onClick={handleSignOut}
-                title="Sign out of doctor portal"
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-900 border border-[#ECE5DB] dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/60 hover:text-red-700 dark:hover:text-red-400 hover:border-red-200 transition-all cursor-pointer shadow-xs"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Logout</span>
-              </button>
-            </div>
+      <PortalNavbar
+        links={DOCTOR_NAV_LINKS}
+        activeKey="hub"
+        brandHref="/doctor"
+        brandSub="Doctor"
+        profileAccounts={[
+          {
+            id: "doctor",
+            name: doctorInfo?.name || user?.fullName || "Dr. Marcus Vance",
+            email: user?.primaryEmailAddress?.emailAddress || "doctor@mediqueue.org",
+            plan: "Attending Physician",
+          },
+        ]}
+        rightAction={
+          <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border bg-[#EBF7F5] border-[#C9E8E0] text-[#0D7A64]">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span>Duty Active</span>
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {/* ── Main Landing Content ──────────────────────────────────────── */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">

@@ -7,20 +7,18 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   AlertTriangle,
-  ArrowLeft,
   Hospital,
   PhoneCall,
   ShieldAlert,
   User as UserIcon,
   Clock,
   CheckCircle2,
-  Monitor,
   Loader2,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { QRCodePopup } from "@/components/QRCodePopup";
-import { SunMoonThemeToggle } from "@/components/ui/sun-moon-theme-toggle";
+import PortalNavbar, { PATIENT_NAV_LINKS } from "@/components/PortalNavbar";
 
 const EMERGENCY_TYPES = [
   "Cardiac / Chest Pain",
@@ -182,40 +180,16 @@ export default function EmergencyPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-red-50/60 via-white to-rose-50/40 dark:from-[#090D16] dark:via-[#110C12] dark:to-[#0B1120] text-zinc-900 dark:text-zinc-100 transition-colors duration-300">
-      <header className="bg-white/80 dark:bg-[#090D16]/85 backdrop-blur-xl border-b border-red-100 dark:border-zinc-800 sticky top-0 z-40">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20 gap-3">
-            <Link href="/dashboard" className="flex items-center space-x-2 group">
-              <div className="p-2 bg-red-50 dark:bg-zinc-800 rounded-full group-hover:bg-red-100 dark:group-hover:bg-red-950/60 transition-colors">
-                <ArrowLeft className="h-5 w-5 text-red-600 dark:text-red-400" />
-              </div>
-              <span className="text-sm sm:text-base font-medium text-slate-700 dark:text-zinc-300 group-hover:text-slate-900 dark:group-hover:text-white">
-                Patient Portal
-              </span>
-            </Link>
-
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-red-600 text-white flex items-center justify-center shadow-sm">
-                <AlertTriangle className="h-4 w-4" />
-              </div>
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                Emergency Care
-              </h1>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <Link
-                href="/digital-waiting-room"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors"
-              >
-                <Monitor className="h-3.5 w-3.5 text-blue-600" />
-                Waiting Room
-              </Link>
-              <SunMoonThemeToggle size={38} />
-            </div>
-          </div>
-        </div>
-      </header>
+      <PortalNavbar
+        links={PATIENT_NAV_LINKS}
+        brandSub="Emergency"
+        rightAction={
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 border border-red-200 text-red-700 text-[11px] font-semibold">
+            <AlertTriangle className="h-3 w-3" />
+            Priority #1
+          </span>
+        }
+      />
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
         {/* Urgent Ambulance Advisory Banner */}

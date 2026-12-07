@@ -5,10 +5,10 @@ import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar, ArrowLeft, Clock, User as UserIcon, X, Hospital, Activity, Mail, Phone, AlertCircle } from "lucide-react";
+import { Calendar, Clock, User as UserIcon, X, Hospital, Activity, Mail, Phone, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { SunMoonThemeToggle } from "@/components/ui/sun-moon-theme-toggle";
+import PortalNavbar, { PATIENT_NAV_LINKS } from "@/components/PortalNavbar";
 
 const formatDoctorName = (name?: string | null) => {
   const trimmedName = name?.trim();
@@ -544,24 +544,7 @@ export default function BookAppointmentPage() {
         />
       </div>
 
-      <header className="bg-white/70 dark:bg-[#090D16]/80 backdrop-blur-xl border-b border-[#E5E7EB] dark:border-zinc-800 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
-            <Link href="/" className="flex items-center space-x-2 group">
-              <div className="p-2 bg-gray-50 dark:bg-zinc-800 rounded-full group-hover:bg-blue-50 transition-colors">
-                <ArrowLeft className="h-5 w-5 text-slate-500 dark:text-zinc-400 group-hover:text-blue-600 transition-colors" />
-              </div>
-              <span className="text-slate-600 dark:text-zinc-400 dark:text-zinc-300 font-medium group-hover:text-slate-900 dark:text-white dark:group-hover:text-white transition-colors">Back</span>
-            </Link>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-              Book Appointment
-            </h1>
-            <div className="w-24 flex justify-end">
-              <SunMoonThemeToggle size={38} />
-            </div>
-          </div>
-        </div>
-      </header>
+      <PortalNavbar links={PATIENT_NAV_LINKS} activeKey="book" brandSub="Booking" />
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <motion.div

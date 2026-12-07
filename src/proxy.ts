@@ -31,10 +31,10 @@ export default clerkMiddleware(async (auth, request) => {
     const clerk = await clerkClient()
     const user = await clerk.users.getUser(userId)
     const role = (user.publicMetadata as any)?.role as string | undefined
-    if (role === 'admin' && (pathname === '/' || pathname === '/dashboard')) {
+    if (role === 'admin' && pathname === '/dashboard') {
       return NextResponse.redirect(new URL('/admin', request.url))
     }
-    if (role === 'doctor' && (pathname === '/' || pathname === '/dashboard')) {
+    if (role === 'doctor' && pathname === '/dashboard') {
       return NextResponse.redirect(new URL('/doctor', request.url))
     }
     if (isAdminRoute(request) && role !== 'admin') {

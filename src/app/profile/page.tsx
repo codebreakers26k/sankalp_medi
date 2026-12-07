@@ -5,9 +5,10 @@ import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { User, Mail, Phone, Calendar, Hospital, ArrowLeft, Edit, Shield, Activity, Save, X } from "lucide-react";
+import { User, Mail, Phone, Calendar, Hospital, Edit, Shield, Activity, Save, X } from "lucide-react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import PortalNavbar, { PATIENT_NAV_LINKS } from "@/components/PortalNavbar";
 
 export default function ProfilePage() {
   const { user, isLoaded, isSignedIn } = useUser();
@@ -90,25 +91,17 @@ export default function ProfilePage() {
         />
       </div>
 
-      <header className="bg-white/70 backdrop-blur-xl border-b border-[#E5E7EB] sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
-            <Link href="/" className="flex items-center space-x-2 group">
-              <div className="p-2 bg-gray-50 rounded-full group-hover:bg-blue-50 transition-colors">
-                <ArrowLeft className="h-5 w-5 text-slate-500 group-hover:text-blue-600 transition-colors" />
-              </div>
-              <span className="text-slate-600 font-medium group-hover:text-slate-900 transition-colors">Back</span>
-            </Link>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              My Profile
-            </h1>
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 text-emerald-700 rounded-full text-xs font-bold border border-emerald-100 shadow-sm">
-              <Shield className="w-3.5 h-3.5" />
-              Verified
-            </div>
+      <PortalNavbar
+        links={PATIENT_NAV_LINKS}
+        activeKey="profile"
+        brandSub="Profile"
+        rightAction={
+          <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 bg-[#EBF7F5] text-[#0D7A64] rounded-full text-xs font-semibold border border-[#C9E8E0]">
+            <Shield className="w-3.5 h-3.5" />
+            Verified
           </div>
-        </div>
-      </header>
+        }
+      />
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="mb-10 text-center md:text-left">

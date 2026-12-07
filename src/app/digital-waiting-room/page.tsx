@@ -4,9 +4,9 @@ import { useState, useEffect } from "react";
 import { useUser } from "@clerk/nextjs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Users, Clock, Activity, AlertTriangle, Monitor, Volume2, User as UserIcon, XCircle } from "lucide-react";
+import { Users, Clock, Activity, AlertTriangle, Volume2, User as UserIcon, XCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { SunMoonThemeToggle } from "@/components/ui/sun-moon-theme-toggle";
+import PortalNavbar, { PATIENT_NAV_LINKS } from "@/components/PortalNavbar";
 
 interface QueueEntry {
   id: string;
@@ -132,31 +132,28 @@ export default function DigitalWaitingRoom() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#090D16] text-zinc-900 dark:text-zinc-100 transition-colors duration-300">
-      {/* Header */}
-      <header className="bg-white/80 dark:bg-[#090D16]/90 backdrop-blur-md shadow-sm border-b border-[#E5E7EB] dark:border-zinc-800 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <Monitor className="h-8 w-8 text-blue-600" />
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Digital Waiting Room</h1>
-                <p className="text-sm text-gray-500 dark:text-zinc-400">Live queue status for all patients</p>
-              </div>
-            </div>
-            <div className="flex items-center space-x-4">
-              <div className="text-right">
-                <p className="text-sm text-gray-500 dark:text-zinc-400">Last Updated</p>
-                <p className="text-sm font-medium">{lastUpdated.toLocaleTimeString()}</p>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => setSoundEnabled(!soundEnabled)} className="flex items-center space-x-2">
-                <Volume2 className={`h-4 w-4 ${soundEnabled ? "text-green-600" : "text-gray-400"}`} />
-                <span>{soundEnabled ? "Sound On" : "Sound Off"}</span>
-              </Button>
-              <SunMoonThemeToggle size={38} />
-            </div>
+      <PortalNavbar
+        links={PATIENT_NAV_LINKS}
+        activeKey="waiting"
+        brandSub="Waiting Room"
+        showProfile={false}
+        rightAction={
+          <div className="flex items-center gap-2">
+            <span className="hidden xl:inline text-[11px] font-medium text-[#5B6D63]">
+              Updated {lastUpdated.toLocaleTimeString()}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSoundEnabled(!soundEnabled)}
+              className="rounded-full h-9 px-3 border-[#273C33]/15 bg-white/85 text-xs font-semibold flex items-center gap-1.5"
+            >
+              <Volume2 className={`h-3.5 w-3.5 ${soundEnabled ? "text-[#0D7A64]" : "text-zinc-400"}`} />
+              <span className="hidden sm:inline">{soundEnabled ? "Sound On" : "Sound Off"}</span>
+            </Button>
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {/* My Queue Status + Cancel Button */}
       <AnimatePresence>

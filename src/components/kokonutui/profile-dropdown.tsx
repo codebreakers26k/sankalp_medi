@@ -80,6 +80,7 @@ interface ProfileDropdownProps
   /** Menu entries between the settings rows and Switch account. */
   items?: ProfileMenuItem[];
   /** Controlled theme. Leave it out to keep the choice in local state. */
+  showTheme?: boolean;
   theme?: AccountTheme;
   defaultTheme?: AccountTheme;
   onThemeChange?: (theme: AccountTheme) => void;
@@ -614,6 +615,7 @@ export default function ProfileDropdown({
   onAccountChange,
   onAddAccount,
   items = SAMPLE_ITEMS,
+  showTheme = false,
   theme: themeProp,
   defaultTheme = "system",
   onThemeChange,
@@ -1011,12 +1013,14 @@ export default function ProfileDropdown({
                   tabIndex={-1}
                 >
                   <StatusRow onChange={setStatus} status={status} />
-                  <ThemeRow
-                    onChange={setTheme}
-                    reduced={reduced}
-                    theme={theme}
-                    uid={uid}
-                  />
+                  {showTheme ? (
+                    <ThemeRow
+                      onChange={setTheme}
+                      reduced={reduced}
+                      theme={theme}
+                      uid={uid}
+                    />
+                  ) : null}
                   <Separator />
                   {items.map((item, index) => (
                     <LinkItem

@@ -1,14 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useUser, useClerk } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import {
-  ArrowLeft,
   Calendar as CalendarIcon,
   Clock,
-  LogOut,
   Sparkles,
   Stethoscope,
   Users,
@@ -19,7 +16,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { GlassCalendar } from "@/components/ui/glass-calendar";
-import { DoctorNav } from "@/components/doctor/DoctorNav";
+import PortalNavbar, { DOCTOR_NAV_LINKS } from "@/components/PortalNavbar";
 
 interface CalendarAppointment {
   id: string;
@@ -30,7 +27,6 @@ interface CalendarAppointment {
 
 export default function DoctorCalendarPage() {
   const { user, isLoaded, isSignedIn } = useUser();
-  const { signOut } = useClerk();
   const router = useRouter();
 
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
@@ -97,48 +93,24 @@ export default function DoctorCalendarPage() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] dark:bg-[#090D16] text-zinc-900 dark:text-zinc-100 transition-colors">
-      {/* ── Header ────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 backdrop-blur-md bg-[#FAF8F5]/90 dark:bg-[#090D16]/90 border-b border-[#ECE5DB] dark:border-zinc-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link
-              href="/doctor"
-              className="p-2 rounded-xl bg-white dark:bg-zinc-900 border border-[#ECE5DB] dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
-            </Link>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-serif font-bold text-lg text-zinc-900 dark:text-white">
-                  Clinical Duty Calendar
-                </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#314E43] text-white">
-                  Glass Calendar
-                </span>
-              </div>
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                OPD shifts, consultation slots &amp; ward schedules
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 mr-12 sm:mr-16">
-            <button
-              onClick={async () => {
-                await signOut({ redirectUrl: "/" });
-              }}
-              className="p-2 rounded-xl bg-white dark:bg-zinc-900 border border-[#ECE5DB] dark:border-zinc-800 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors cursor-pointer"
-              title="Sign Out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </header>
+      <PortalNavbar
+        links={DOCTOR_NAV_LINKS}
+        activeKey="calendar"
+        brandHref="/doctor"
+        brandSub="Doctor"
+        showProfile={false}
+      />
 
       {/* ── Main Content ──────────────────────────────────────────────── */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        <DoctorNav currentTab="calendar" />
+        <div>
+          <h1 className="font-serif text-2xl font-semibold text-[#0F241F]">
+            Clinical Duty Calendar
+          </h1>
+          <p className="text-xs text-zinc-500">
+            OPD shifts, consultation slots &amp; ward schedules
+          </p>
+        </div>
         <div className="grid lg:grid-cols-12 gap-8 items-start">
           {/* Left Column: Glass Calendar Showcase */}
           <div className="lg:col-span-5 flex flex-col items-center">

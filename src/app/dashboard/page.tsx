@@ -5,12 +5,12 @@ import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Users, Calendar, Clock, Activity, ArrowLeft, ArrowRight, Zap, Target, CheckCircle, XCircle, RefreshCw, AlertCircle, AlertTriangle } from "lucide-react";
+import { Users, Calendar, Clock, Activity, ArrowRight, Zap, Target, CheckCircle, XCircle, RefreshCw, AlertCircle, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { PatientNotification } from "@/components/PatientNotification";
 import { EmergencyCareModal } from "@/components/EmergencyCareModal";
 import { motion, AnimatePresence } from "framer-motion";
-import { SunMoonThemeToggle } from "@/components/ui/sun-moon-theme-toggle";
+import PortalNavbar, { PATIENT_NAV_LINKS } from "@/components/PortalNavbar";
 
 interface ActivityItem {
   id: string;
@@ -186,25 +186,7 @@ export default function DashboardPage() {
           className="absolute top-[30%] -right-[10%] w-[40%] h-[60%] bg-[#7C3AED] rounded-full mix-blend-multiply filter blur-[120px] opacity-10" />
       </div>
 
-      <header className="bg-white/70 dark:bg-[#090D16]/80 backdrop-blur-xl border-b border-[#E5E7EB] dark:border-zinc-800 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
-            <Link href="/" className="flex items-center space-x-2 group">
-              <div className="p-2 bg-gray-50 dark:bg-zinc-800 rounded-full group-hover:bg-blue-50 transition-colors">
-                <ArrowLeft className="h-5 w-5 text-slate-500 dark:text-zinc-400 group-hover:text-blue-600 transition-colors" />
-              </div>
-              <span className="text-slate-600 dark:text-zinc-400 dark:text-zinc-300 font-medium group-hover:text-slate-900 dark:text-white dark:group-hover:text-white transition-colors">Back</span>
-            </Link>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Patient Portal</h1>
-            <div className="flex items-center gap-3">
-              <SunMoonThemeToggle size={38} />
-              <div className="w-10 h-10 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-full flex items-center justify-center text-white font-bold shadow-md ring-2 ring-white dark:ring-zinc-700">
-                {user.firstName?.charAt(0) || "P"}
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PortalNavbar links={PATIENT_NAV_LINKS} activeKey="dashboard" brandSub="Portal" />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {dashboardError && (

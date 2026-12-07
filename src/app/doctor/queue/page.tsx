@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useUser, useClerk } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Bell,
   Users,
   ChevronUp,
@@ -14,14 +13,13 @@ import {
   Clock,
   CheckCircle2,
   RefreshCw,
-  LogOut,
   Stethoscope,
   Calendar,
   Building2,
   UserCheck,
   Plus,
 } from "lucide-react";
-import { DoctorNav } from "@/components/doctor/DoctorNav";
+import PortalNavbar, { DOCTOR_NAV_LINKS } from "@/components/PortalNavbar";
 
 interface QueuePatient {
   id: string;
@@ -51,7 +49,6 @@ interface ScheduledAppointment {
 
 export default function DoctorQueuePage() {
   const { user, isLoaded, isSignedIn } = useUser();
-  const { signOut } = useClerk();
   const router = useRouter();
 
   const [queue, setQueue] = useState<QueuePatient[]>([]);
@@ -167,63 +164,50 @@ export default function DoctorQueuePage() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] dark:bg-[#090D16] text-zinc-900 dark:text-zinc-100 transition-colors">
-      {/* Header */}
-      <header className="sticky top-0 z-40 backdrop-blur-md bg-[#FAF8F5]/90 dark:bg-[#090D16]/90 border-b border-[#ECE5DB] dark:border-zinc-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link
-              href="/doctor"
-              className="p-2 rounded-xl bg-white dark:bg-zinc-900 border border-[#ECE5DB] dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
-            </Link>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-serif font-bold text-lg text-zinc-900 dark:text-white">
-                  Live OPD Waiting Queue
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900">
-                  {queue.length} In Line
-                </span>
-              </div>
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                Dr. {doctorInfo?.name || "Doctor"} · OPD Consultation Suite
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
+      <PortalNavbar
+        links={DOCTOR_NAV_LINKS}
+        activeKey="queue"
+        brandHref="/doctor"
+        brandSub="Doctor"
+        showProfile={false}
+        rightAction={
+          <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={fetchQueueData}
               title="Refresh queue"
-              className="p-2 rounded-xl bg-white dark:bg-zinc-900 border border-[#ECE5DB] dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              className="p-2 rounded-full bg-white/85 border border-[#273C33]/15 hover:bg-[#E8E2D8] transition-colors cursor-pointer"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             </button>
             <button
+              type="button"
               onClick={callNextPatient}
               disabled={queue.length === 0 || actionLoading}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+              className="px-3 py-1.5 rounded-full bg-[#0D7A64] hover:bg-[#0A6250] disabled:opacity-50 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Bell className="w-3.5 h-3.5" />
-              <span>Call Next Patient</span>
-            </button>
-            <button
-              onClick={async () => {
-                await signOut({ redirectUrl: "/" });
-              }}
-              className="p-2 rounded-xl bg-white dark:bg-zinc-900 border border-[#ECE5DB] dark:border-zinc-800 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors"
-              title="Sign Out"
-            >
-              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Call Next</span>
             </button>
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        <DoctorNav currentTab="queue" />
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="font-serif text-2xl font-semibold text-[#0F241F]">
+              Live OPD Waiting Queue
+            </h1>
+            <p className="text-xs text-zinc-500">
+              Dr. {doctorInfo?.name || "Doctor"} · OPD Consultation Suite
+            </p>
+          </div>
+          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#EBF7F5] text-[#0D7A64] border border-[#C9E8E0]">
+            {queue.length} In Line
+          </span>
+        </div>
 
         {/* Live Queue Section */}
         <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-[#ECE5DB] dark:border-zinc-800 p-6 shadow-xs">
