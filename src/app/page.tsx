@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import {
   Check,
@@ -12,7 +13,6 @@ import {
   QrCode,
   RotateCw,
   Shield,
-  ShieldCheck,
   Star,
   Stethoscope,
   Users,
@@ -21,6 +21,16 @@ import {
 import FloatingCapsuleNavbar from "@/components/floating-capsule-navbar";
 import CardFlip, { QR_SIZE, buildQrPath } from "@/components/kokonutui/card-flip";
 import { useTheme } from "@/components/theme-provider";
+
+const MedicalNetwork3D = dynamic(() => import("@/components/MedicalNetwork3D"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-[380px] sm:h-[440px] flex flex-col items-center justify-center text-cyan-600 dark:text-cyan-400">
+      <div className="w-10 h-10 rounded-full border-2 border-cyan-500/25 border-t-cyan-500 animate-spin mb-3" />
+      <p className="text-xs font-medium tracking-wide opacity-80">Loading 3D Healthcare Model...</p>
+    </div>
+  ),
+});
 
 const EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -49,14 +59,6 @@ const HERO_AVATARS = [
   PHOTOS.doctorSarah,
   PHOTOS.doctorMarcus,
   PHOTOS.doctorElena,
-];
-
-const PARTNERS = [
-  { name: "CityGeneral", color: "#0D7A64" },
-  { name: "ApolloCare", color: "#2563EB" },
-  { name: "KMCHubli", color: "#EA580C" },
-  { name: "StMarys", color: "#0284C7" },
-  { name: "SunriseMed", color: "#DC2626" },
 ];
 
 const DOTTED_MAP_ROWS: Array<[number, number, number]> = [
@@ -327,18 +329,18 @@ export default function HomePage() {
       {/* ── 1. Hero Section ───────────────────────────────────────────────── */}
       <section
         id="home"
-        className={`relative scroll-mt-24 pt-28 pb-0 px-4 sm:px-6 lg:px-8 border-b ${
+        className={`relative overflow-x-clip scroll-mt-24 pt-28 pb-10 px-4 sm:px-6 lg:px-8 border-b ${
           isDark ? "border-zinc-800/80 bg-[#090D16]" : "border-zinc-200/70 bg-white"
         }`}
       >
         <div className="max-w-6xl mx-auto">
-          <div className="grid lg:grid-cols-12 gap-8 items-end">
+          <div className="grid lg:grid-cols-12 gap-8 items-center">
             {/* Left Column */}
             <motion.div
               variants={fadeUp}
               initial="hidden"
               animate="visible"
-              className="lg:col-span-6 pb-12 lg:pb-16 pt-2"
+              className="lg:col-span-6 py-4 relative z-20"
             >
               {/* Overlapping patient avatars + happiness counter */}
               <div className="flex items-center gap-3 mb-5">
@@ -399,121 +401,23 @@ export default function HomePage() {
               </div>
             </motion.div>
 
-            {/* Right Column: Concentric Rings + Clinician Portrait + Floating Cards */}
+            {/* Right Column: Interactive 3D Medical Molecular Network centered in original slot with expanded unclipped canvas */}
             <motion.div
               variants={fadeUp}
               initial="hidden"
               animate="visible"
               custom={1}
-              className="lg:col-span-6 relative flex justify-center lg:justify-end"
+              className="lg:col-span-6 relative z-10 flex justify-center lg:justify-end"
             >
-              <div className="relative w-full max-w-[500px] h-[340px] sm:h-[400px] flex items-end justify-center">
-                {/* Decorative Concentric Rings */}
-                <div
-                  aria-hidden="true"
-                  className={`absolute w-[360px] h-[360px] sm:w-[420px] sm:h-[420px] -bottom-16 rounded-full border pointer-events-none ${
-                    isDark ? "border-emerald-900/35" : "border-[#EAEFED]"
-                  }`}
-                />
-                <div
-                  aria-hidden="true"
-                  className={`absolute w-[270px] h-[270px] sm:w-[320px] sm:h-[320px] -bottom-8 rounded-full border pointer-events-none ${
-                    isDark ? "border-emerald-900/25" : "border-[#F0F4F2]"
-                  }`}
-                />
-
-                {/* Clinician Image flush at bottom edge */}
-                <div className="relative z-10 w-[250px] sm:w-[295px] h-[325px] sm:h-[380px] rounded-t-full overflow-hidden">
-                  <img
-                    src={PHOTOS.doctorHero}
-                    alt="MediQueue Doctor"
-                    className="w-full h-full object-cover object-top"
-                  />
-                </div>
-
-                {/* Floating Testimonial Card (Right) */}
-                <div
-                  className={`hidden sm:block absolute right-0 top-10 z-20 w-[195px] rounded-xl p-3.5 shadow-[0_14px_38px_rgba(15,36,31,0.09)] border ${
-                    isDark
-                      ? "bg-zinc-900/95 border-zinc-800 text-zinc-100"
-                      : "bg-white/95 border-zinc-100 text-zinc-800"
-                  } backdrop-blur-md`}
-                >
-                  <div className="flex gap-0.5 mb-2">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className="w-3 h-3 fill-amber-400 text-amber-400" />
-                    ))}
-                  </div>
-                  <p className={`text-[10px] leading-relaxed mb-2.5 ${isDark ? "text-zinc-300" : "text-zinc-600"}`}>
-                    This service has been invaluable to our family, helping with everything from my children&apos;s colds to my own checkups.
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={PHOTOS.patientMale}
-                      alt="Michael Thompson"
-                      className="w-5 h-5 rounded-full object-cover object-top"
-                    />
-                    <span className="text-[10px] font-semibold">Michael Thompson</span>
-                  </div>
-                </div>
-
-                {/* Floating Quality Badge (Bottom Left) */}
-                <div
-                  className={`absolute left-0 sm:left-4 bottom-8 z-20 rounded-xl px-3.5 py-2.5 shadow-[0_14px_38px_rgba(15,36,31,0.09)] border flex items-center gap-2.5 ${
-                    isDark
-                      ? "bg-zinc-900/95 border-zinc-800 text-white"
-                      : "bg-white/95 border-zinc-100 text-zinc-900"
-                  } backdrop-blur-md`}
-                >
-                  <div className="w-8 h-8 rounded-lg bg-[#EBF7F5] dark:bg-emerald-950 flex items-center justify-center text-[#0D7A64] dark:text-emerald-400 shrink-0">
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-[9px] font-medium text-zinc-400 block leading-tight">
-                      Quality care assured
-                    </span>
-                    <span className="text-[11px] font-bold leading-tight">More Than 20K Patients treated!</span>
-                  </div>
-                </div>
+              <div className="relative w-full max-w-[520px] h-[380px] sm:h-[440px]">
+                <MedicalNetwork3D isDark={isDark} />
               </div>
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* ── 2. Healthcare Partners Strip ──────────────────────────────────── */}
-      <section
-        className={`py-7 px-4 sm:px-6 lg:px-8 ${
-          isDark ? "bg-[#090D16]" : "bg-white"
-        }`}
-      >
-        <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-5">
-          <p className={`text-[11px] leading-tight shrink-0 ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>
-            Our 34+ healthcare
-            <br className="hidden md:inline" /> partners and clients:
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-9">
-            {PARTNERS.map((partner) => (
-              <div
-                key={partner.name}
-                className={`flex items-center gap-1.5 text-xs font-extrabold tracking-tight ${
-                  isDark ? "text-zinc-300" : "text-zinc-700"
-                }`}
-              >
-                <span
-                  className="w-5 h-5 rounded-full text-white flex items-center justify-center text-[9px] font-bold"
-                  style={{ backgroundColor: partner.color }}
-                >
-                  ✚
-                </span>
-                <span>{partner.name}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── 3. Dotted Network Map & Physician Guidance (#about) ───────────── */}
+      {/* ── 2. Dotted Network Map & Physician Guidance (#about) ───────────── */}
       <section id="about" className="scroll-mt-24 py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           {/* Left: Dotted Map with Pinned Avatars */}
