@@ -152,6 +152,10 @@ public class QueueService {
     }
 
     public Map<String, Object> status(String locationId, String hospitalId, String departmentId) {
+        return status(locationId, hospitalId, departmentId, true);
+    }
+
+    public Map<String, Object> status(String locationId, String hospitalId, String departmentId, boolean includePatientIdentity) {
         StringBuilder where = new StringBuilder(" WHERE q.status IN ('waiting','in-treatment') AND q.location_id=:location");
         if (hospitalId != null) where.append(" AND q.hospital_id=CAST(:hospital AS uuid)");
         if (departmentId != null) where.append(" AND q.department_id=CAST(:department AS uuid)");
@@ -163,7 +167,15 @@ public class QueueService {
         if (departmentId != null) queueStatement = queueStatement.param("department", departmentId);
         List<Map<String, Object>> queue = queueStatement.query().listOfRows().stream().map(row -> {
             var item = new LinkedHashMap<String, Object>(row);
-            item.put("name", row.get("patient_name"));
+            String rawName = row.get("patient_name") == null ? "" : row.get("patient_name").toString().trim();
+            String safeName = includePatientIdentity
+                ? rawName
+                : (rawName.isEmpty() ? "Patient" : rawName.substring(0, 1) + "***");
+            item.put("patient_name", safeName);
+            item.put("name", safeName);
+            if (!includePatientIdentity) {
+                item.remove("patient_id");
+            }
             item.put("estimatedWaitTime", row.get("estimated_wait_time"));
             item.put("serviceType", row.get("service_type"));
             item.put("arrivalTime", row.get("arrival_time"));

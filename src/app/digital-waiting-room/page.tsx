@@ -1,18 +1,41 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
+import Link from "next/link";
+import {
+  Activity,
+  AlertCircle,
+  AlertTriangle,
+  Clock,
+  Monitor,
+  User as UserIcon,
+  Users,
+  Volume2,
+  VolumeX,
+  XCircle,
+} from "lucide-react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Users, Clock, Activity, AlertTriangle, Volume2, User as UserIcon, XCircle } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import PortalNavbar, { PATIENT_NAV_LINKS } from "@/components/PortalNavbar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useTheme } from "@/components/theme-provider";
+import {
+  PatientMobileBottomNav,
+  PatientPortalHeader,
+} from "@/components/patient/PatientPortalHeader";
 
 interface QueueEntry {
   id: string;
   tokenNumber: number;
   patientName: string;
-  patientId?: string;
   hospitalName: string;
   departmentName: string;
   doctorName: string;
@@ -25,6 +48,7 @@ interface QueueEntry {
 
 export default function DigitalWaitingRoom() {
   const { user, isSignedIn } = useUser();
+  const { isDark } = useTheme();
   const [queueEntries, setQueueEntries] = useState<QueueEntry[]>([]);
   const [currentCall, setCurrentCall] = useState<QueueEntry | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,6 +56,12 @@ export default function DigitalWaitingRoom() {
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [myActiveQueueIds, setMyActiveQueueIds] = useState<string[]>([]);
+  const [confirmCancelEntry, setConfirmCancelEntry] = useState<QueueEntry | null>(null);
+  const [statusDialog, setStatusDialog] = useState<{ open: boolean; title: string; text: string }>({
+    open: false,
+    title: "",
+    text: "",
+  });
 
   useEffect(() => {
     fetchQueueData();
@@ -45,13 +75,12 @@ export default function DigitalWaitingRoom() {
       if (!response.ok) throw new Error(await response.text());
       const { data } = await response.json();
 
-      const formattedData = (data || []).map((item: any) => ({
+      const formattedData: QueueEntry[] = (data || []).map((item: any) => ({
         id: item.id,
         tokenNumber: item.token_number,
-        patientName: item.patient_name,
-        patientId: item.patient_id,
-        hospitalName: item.hospital_name || "Unknown Hospital",
-        departmentName: item.department_name || "Unknown Department",
+        patientName: item.patient_name || `Token #${item.token_number}`,
+        hospitalName: item.hospital_name || "Hospital",
+        departmentName: item.department_name || "General OPD",
         doctorName: item.doctor_name || "Available Doctor",
         estimatedWaitTime: item.estimated_wait_time || 0,
         position: item.position || 0,
@@ -65,14 +94,17 @@ export default function DigitalWaitingRoom() {
         const mineResponse = await fetch("/backend-api/users/me/dashboard", { cache: "no-store" });
         if (mineResponse.ok) {
           const mine = await mineResponse.json();
-          setMyActiveQueueIds((mine.data?.queue || [])
-            .filter((entry: any) => entry.status === "waiting" || entry.status === "in-treatment")
-            .map((entry: any) => entry.id));
+          setMyActiveQueueIds(
+            (mine.data?.queue || [])
+              .filter((entry: any) => entry.status === "waiting" || entry.status === "in-treatment")
+              .map((entry: any) => entry.id),
+          );
         }
       }
-      const calledPatient = formattedData.find((q: QueueEntry) => q.status === "in-treatment" && q.calledAt);
-      if (calledPatient) setCurrentCall(calledPatient);
-      else setCurrentCall(null);
+      const calledPatient = formattedData.find(
+        (q: QueueEntry) => q.status === "in-treatment" && q.calledAt,
+      );
+      setCurrentCall(calledPatient || null);
     } catch (error) {
       console.error("Error fetching queue data:", error);
     } finally {
@@ -81,353 +113,447 @@ export default function DigitalWaitingRoom() {
     }
   };
 
-  const playNotificationSound = () => {
+  useEffect(() => {
     if (!soundEnabled || !currentCall) return;
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const oscillator = audioContext.createOscillator();
-    const gainNode = audioContext.createGain();
-    oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-    oscillator.frequency.value = 800;
-    oscillator.type = "sine";
-    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
-    oscillator.start(audioContext.currentTime);
-    oscillator.stop(audioContext.currentTime + 0.5);
-  };
-
-  useEffect(() => { if (currentCall) playNotificationSound(); }, [currentCall]);
-
-  const cancelQueue = async (entryId: string) => {
-    if (!confirm("Are you sure you want to cancel your queue position?")) return;
-    setCancellingId(entryId);
     try {
-      const entry = queueEntries.find(e => e.id === entryId);
-      if (!entry) return;
-      const response = await fetch(`/backend-api/queue/mine/${entryId}/cancel`, { method: "PATCH" });
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const audioContext = new AudioCtx();
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      oscillator.frequency.value = 800;
+      oscillator.type = "sine";
+      gainNode.gain.setValueAtTime(0.25, audioContext.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+      oscillator.start(audioContext.currentTime);
+      oscillator.stop(audioContext.currentTime + 0.5);
+    } catch {}
+  }, [currentCall?.id, soundEnabled]);
+
+  const cancelQueue = async (entry: QueueEntry) => {
+    setCancellingId(entry.id);
+    try {
+      const response = await fetch(`/backend-api/queue/mine/${entry.id}/cancel`, {
+        method: "PATCH",
+      });
       if (!response.ok) throw new Error(await response.text());
+      setConfirmCancelEntry(null);
       await fetchQueueData();
-    } catch (err) {
-      console.error("Error cancelling queue:", err);
-      alert("Failed to cancel queue. Please try again.");
+      setStatusDialog({
+        open: true,
+        title: "Queue Token Cancelled",
+        text: `Token #${entry.tokenNumber} has been cancelled.`,
+      });
+    } catch {
+      setStatusDialog({
+        open: true,
+        title: "Could Not Cancel Queue",
+        text: "Failed to cancel queue position. Please try again.",
+      });
     } finally {
       setCancellingId(null);
     }
   };
 
-  // Find current user's queue entry
-  const myQueueEntry = isSignedIn && user
-    ? queueEntries.find(e => myActiveQueueIds.includes(e.id) && e.status === "waiting")
-    : null;
+  const myQueueEntry =
+    isSignedIn && user
+      ? queueEntries.find((e) => myActiveQueueIds.includes(e.id) && e.status === "waiting")
+      : null;
 
-  const waitingEntries = queueEntries.filter(e => e.status === "waiting");
+  const waitingEntries = queueEntries.filter((e) => e.status === "waiting");
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div
+        className={`min-h-screen flex items-center justify-center ${
+          isDark ? "bg-[#090D16]" : "bg-[#FAF8F5]"
+        }`}
+      >
+        <div className="size-10 rounded-full border-2 border-[#0D7A64]/25 border-t-[#0D7A64] animate-spin" />
       </div>
     );
   }
 
+  const cardClass = isDark
+    ? "rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-100 shadow-xs"
+    : "rounded-2xl border border-[#E5EEEC] bg-white text-[#13221C] shadow-2xs";
+
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#090D16] text-zinc-900 dark:text-zinc-100 transition-colors duration-300">
-      <PortalNavbar
-        links={PATIENT_NAV_LINKS}
-        activeKey="waiting"
-        brandSub="Waiting Room"
-        showProfile={false}
-        rightAction={
-          <div className="flex items-center gap-2">
-            <span className="hidden xl:inline text-[11px] font-medium text-[#5B6D63]">
-              Updated {lastUpdated.toLocaleTimeString()}
-            </span>
+    <div
+      className={`min-h-screen pb-20 lg:pb-12 transition-colors duration-300 ${
+        isDark ? "bg-[#090D16] text-zinc-100" : "bg-[#FAF8F5] text-[#13221C]"
+      }`}
+    >
+      <PatientPortalHeader activeRoute="waiting-room" />
+
+      {/* Subheader bar for Waiting Room controls */}
+      <div
+        className={`border-b ${
+          isDark ? "border-zinc-800 bg-zinc-900/60" : "border-[#E5EEEC] bg-white/80"
+        }`}
+      >
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-[#EFF5F3] text-[#0D7A64] dark:bg-zinc-800 dark:text-emerald-400">
+              <Monitor className="size-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight">Digital Waiting Room</h1>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Privacy-masked live queue tokens · Updated {lastUpdated.toLocaleTimeString()}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
             <Button
+              type="button"
               variant="outline"
               size="sm"
               onClick={() => setSoundEnabled(!soundEnabled)}
-              className="rounded-full h-9 px-3 border-[#273C33]/15 bg-white/85 text-xs font-semibold flex items-center gap-1.5"
+              className="rounded-full text-xs"
             >
-              <Volume2 className={`h-3.5 w-3.5 ${soundEnabled ? "text-[#0D7A64]" : "text-zinc-400"}`} />
-              <span className="hidden sm:inline">{soundEnabled ? "Sound On" : "Sound Off"}</span>
+              {soundEnabled ? (
+                <Volume2 className="mr-1.5 size-3.5 text-[#0D7A64] dark:text-emerald-400" />
+              ) : (
+                <VolumeX className="mr-1.5 size-3.5 text-zinc-400" />
+              )}
+              {soundEnabled ? "Sound On" : "Sound Off"}
+            </Button>
+            <Button size="sm" variant="outline" className="rounded-full text-xs" asChild>
+              <Link href="/dashboard">Back to Dashboard</Link>
             </Button>
           </div>
-        }
-      />
+        </div>
+      </div>
 
-      {/* My Queue Status + Cancel Button */}
-      <AnimatePresence>
-        {myQueueEntry && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="bg-blue-600 text-white overflow-hidden border-b border-blue-500"
-          >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-6">
-                  <div className="text-center">
-                    <p className="text-xs font-semibold text-blue-200 uppercase tracking-wider">Your Token</p>
-                    <p className="text-3xl font-black">#{myQueueEntry.tokenNumber}</p>
-                  </div>
-                  <div className="h-10 w-px bg-blue-400 hidden sm:block" />
-                  <div className="text-center">
-                    <p className="text-xs font-semibold text-blue-200 uppercase tracking-wider">Patients Ahead</p>
-                    <p className="text-3xl font-black">{Math.max(0, myQueueEntry.position - 1)}</p>
-                  </div>
-                  <div className="h-10 w-px bg-blue-400 hidden sm:block" />
-                  <div>
-                    <p className="text-xs font-semibold text-blue-200 uppercase tracking-wider">Doctor</p>
-                    <p className="font-bold">{myQueueEntry.doctorName}</p>
-                    <p className="text-xs text-blue-200">{myQueueEntry.departmentName}</p>
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  className="bg-white/10 border-white/30 text-white hover:bg-red-500 hover:border-red-400 transition-colors font-semibold rounded-xl"
-                  disabled={cancellingId === myQueueEntry.id}
-                  onClick={() => cancelQueue(myQueueEntry.id)}
-                >
-                  <XCircle className="h-4 w-4 mr-2" />
-                  {cancellingId === myQueueEntry.id ? "Cancelling..." : "Cancel Queue"}
-                </Button>
+      {/* My Queue Banner */}
+      {myQueueEntry && (
+        <div className="border-b border-[#0A6250] bg-[#0D7A64] text-white">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-4 sm:flex-row sm:px-6 lg:px-8">
+            <div className="flex items-center gap-6">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
+                  Your Token
+                </p>
+                <p className="font-mono text-3xl font-bold">#{myQueueEntry.tokenNumber}</p>
+              </div>
+              <div className="hidden h-10 w-px bg-white/25 sm:block" />
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
+                  Patients Ahead
+                </p>
+                <p className="text-3xl font-bold">{Math.max(0, myQueueEntry.position - 1)}</p>
+              </div>
+              <div className="hidden h-10 w-px bg-white/25 sm:block" />
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
+                  Assigned Care
+                </p>
+                <p className="text-sm font-semibold">{myQueueEntry.doctorName}</p>
+                <p className="text-xs text-emerald-100">{myQueueEntry.departmentName}</p>
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={cancellingId === myQueueEntry.id}
+              onClick={() => setConfirmCancelEntry(myQueueEntry)}
+              className="rounded-full border-white/40 bg-white/10 text-xs font-semibold text-white hover:bg-red-600 hover:border-red-500"
+            >
+              <XCircle className="mr-1.5 size-4" />
+              {cancellingId === myQueueEntry.id ? "Cancelling..." : "Cancel Queue"}
+            </Button>
+          </div>
+        </div>
+      )}
 
-      {/* Current Call Display */}
-      <AnimatePresence>
-        {currentCall && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="bg-gradient-to-r from-emerald-500 to-[#10B981] text-white overflow-hidden shadow-lg border-b border-emerald-400"
-          >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-              <div className="flex flex-col md:flex-row items-center justify-between text-center md:text-left gap-6">
-                <div>
-                  <div className="mb-4 inline-flex items-center px-4 py-2 bg-white/20 backdrop-blur-md rounded-full text-sm font-semibold tracking-wide shadow-sm border border-white/10 uppercase">
-                    <Activity className="h-4 w-4 mr-2 animate-pulse" />
-                    Now Calling
-                  </div>
-                  <motion.div animate={{ scale: [1, 1.02, 1] }} transition={{ repeat: Infinity, duration: 2 }}
-                    className="text-6xl md:text-7xl font-bold tracking-tight mb-2 drop-shadow-md">
-                    #{currentCall.tokenNumber}
-                  </motion.div>
-                  <div className="text-3xl font-medium tracking-tight mb-1 text-emerald-50">{currentCall.patientName}</div>
-                  <div className="text-xl text-emerald-100 font-medium">{currentCall.doctorName} • {currentCall.departmentName}</div>
-                  {currentCall.isEmergency && (
-                    <motion.div animate={{ opacity: [1, 0.5, 1] }} transition={{ repeat: Infinity, duration: 1.5 }}
-                      className="mt-6 inline-flex items-center px-4 py-2 bg-red-500/90 backdrop-blur-sm rounded-full text-sm font-bold shadow-lg border border-red-400">
-                      <AlertTriangle className="h-4 w-4 mr-2" />
-                      EMERGENCY PRIORITY
-                    </motion.div>
-                  )}
-                </div>
-                <div className="hidden md:flex items-center justify-center w-48 h-48 bg-white/10 backdrop-blur-md rounded-full border-[8px] border-white/20 shadow-xl relative">
-                  <motion.div animate={{ scale: [1, 1.1, 1], opacity: [0.5, 0.8, 0.5] }} transition={{ duration: 2, repeat: Infinity }}
-                    className="absolute inset-0 rounded-full border-4 border-white/30" />
-                  <div className="text-center">
-                    <span className="text-sm font-medium text-emerald-100 uppercase tracking-wider block mb-1">Counter</span>
-                    <span className="text-6xl font-bold leading-none">A</span>
-                  </div>
-                </div>
+      {/* Now Calling Display */}
+      {currentCall && (
+        <div
+          className={`border-b ${
+            isDark
+              ? "border-emerald-900/60 bg-emerald-950/35 text-zinc-100"
+              : "border-[#CFE6DF] bg-[#EFF5F3] text-[#0F241F]"
+          }`}
+        >
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-center sm:flex-row sm:text-left sm:px-6 lg:px-8">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0D7A64] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-white">
+                <Activity className="size-3.5" />
+                Now Calling
+              </span>
+              <div className="mt-2 flex items-baseline gap-3">
+                <span className="font-mono text-4xl font-bold tracking-tight sm:text-5xl">
+                  #{currentCall.tokenNumber}
+                </span>
+                <span className="text-lg font-medium">{currentCall.patientName}</span>
               </div>
+              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
+                {currentCall.doctorName} · {currentCall.departmentName}
+              </p>
+              {currentCall.isEmergency && (
+                <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-red-600 px-3 py-0.5 text-xs font-semibold text-white">
+                  <AlertTriangle className="size-3.5" />
+                  Emergency Priority
+                </span>
+              )}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <div className="rounded-2xl border border-[#CFE6DF] bg-white px-6 py-4 text-center dark:border-zinc-800 dark:bg-zinc-900">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                Counter
+              </p>
+              <p className="text-3xl font-bold text-[#0D7A64] dark:text-emerald-400">A</p>
+            </div>
+          </div>
+        </div>
+      )}
 
-      {/* Queue Display */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Queue List */}
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <Card className="border-0 shadow-xl shadow-slate-200/50 rounded-2xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-sm overflow-hidden ring-1 ring-slate-100 dark:ring-zinc-800 border border-transparent dark:border-zinc-800">
-              <CardHeader className="bg-gradient-to-b from-slate-50/50 to-white dark:from-zinc-800/50 dark:to-zinc-900 px-6 py-5 border-b border-slate-100 dark:border-zinc-800">
-                <CardTitle className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3 text-xl font-bold text-slate-800 dark:text-white">
-                    <div className="p-2.5 bg-blue-100/50 rounded-xl text-blue-600">
-                      <Users className="h-5 w-5" />
-                    </div>
-                    <span>Current Queue</span>
-                  </div>
-                  <div className="px-3 py-1 bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 dark:text-zinc-300 rounded-full text-sm font-medium">
+            <Card className={cardClass}>
+              <CardHeader className="border-b border-[#E5EEEC] px-6 py-4 dark:border-zinc-800">
+                <CardTitle className="flex items-center justify-between text-lg font-semibold">
+                  <span className="flex items-center gap-2">
+                    <Users className="size-5 text-[#0D7A64] dark:text-emerald-400" />
+                    Current Queue
+                  </span>
+                  <span className="rounded-full border border-[#E5EEEC] bg-[#FAF8F5] px-3 py-1 text-xs font-semibold dark:border-zinc-700 dark:bg-zinc-800">
                     {waitingEntries.length} waiting
-                  </div>
+                  </span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="divide-y divide-slate-100 dark:divide-zinc-800 max-h-[700px] overflow-y-auto">
-                  <AnimatePresence>
-                    {queueEntries.map((entry, index) => {
-                      const patientsAhead = waitingEntries.filter(e => e.position < entry.position).length;
-                      const isMyEntry = isSignedIn && user && entry.patientId === user.id;
+                <div className="max-h-[640px] divide-y divide-[#E5EEEC] overflow-y-auto dark:divide-zinc-800">
+                  {queueEntries.map((entry) => {
+                    const patientsAhead = waitingEntries.filter(
+                      (e) => e.position < entry.position,
+                    ).length;
+                    const isMyEntry = isSignedIn && myActiveQueueIds.includes(entry.id);
 
-                      return (
-                        <motion.div
-                          layout
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, scale: 0.95 }}
-                          transition={{ duration: 0.3, delay: index * 0.05 }}
-                          key={entry.id}
-                          className={`p-5 transition-all duration-300 hover:bg-slate-50 dark:hover:bg-zinc-800/50 cursor-default ${
-                            entry.isEmergency ? "bg-red-50/30"
-                            : entry.status === "in-treatment" ? "bg-emerald-50/30"
-                            : isMyEntry ? "bg-blue-50/40 ring-1 ring-blue-200"
-                            : ""
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center space-x-5">
-                              <div className={`w-14 h-14 rounded-full flex items-center justify-center font-bold text-xl shadow-sm ${
-                                entry.isEmergency ? "bg-red-100 text-red-600 border border-red-200"
-                                : isMyEntry ? "bg-blue-600 text-white border border-blue-500"
-                                : "bg-white dark:bg-zinc-800 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-zinc-700"
-                              }`}>
-                                {entry.position}
-                              </div>
+                    return (
+                      <div
+                        key={entry.id}
+                        className={`flex items-center justify-between gap-4 p-5 transition-colors ${
+                          entry.isEmergency
+                            ? "bg-red-50/40 dark:bg-red-950/15"
+                            : isMyEntry
+                              ? "bg-[#EFF5F3]/80 dark:bg-emerald-950/20"
+                              : ""
+                        }`}
+                      >
+                        <div className="flex items-center gap-4">
+                          <div
+                            className={`flex size-12 shrink-0 items-center justify-center rounded-full border font-bold ${
+                              entry.isEmergency
+                                ? "border-red-200 bg-red-100 text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
+                                : isMyEntry
+                                  ? "border-[#0D7A64] bg-[#0D7A64] text-white"
+                                  : "border-[#E5EEEC] bg-[#FAF8F5] text-[#0D7A64] dark:border-zinc-700 dark:bg-zinc-800 dark:text-emerald-400"
+                            }`}
+                          >
+                            {entry.position || "-"}
+                          </div>
 
-                              <div className="flex items-center space-x-4">
-                                <div className="hidden sm:flex items-center justify-center w-12 h-12 bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 rounded-full">
-                                  <UserIcon className="h-6 w-6" />
-                                </div>
-                                <div>
-                                  <div className="font-bold text-lg text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                                    <span className="text-blue-600">#{entry.tokenNumber}</span>
-                                    <span className="text-slate-300 dark:text-zinc-600">•</span>
-                                    <span>{entry.patientName}</span>
-                                    {isMyEntry && <span className="text-xs font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full border border-blue-200">You</span>}
-                                  </div>
-                                  <div className="text-sm font-medium text-slate-500 dark:text-zinc-400 mt-0.5 flex items-center gap-2">
-                                    <span>{entry.doctorName}</span>
-                                    <span className="text-slate-300 dark:text-zinc-600">|</span>
-                                    <span>{entry.departmentName}</span>
-                                  </div>
-                                  {entry.isEmergency && (
-                                    <div className="text-xs text-red-600 font-bold mt-1.5 uppercase tracking-wide flex items-center gap-1">
-                                      <AlertTriangle className="h-3 w-3" /> Emergency Priority
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="text-right">
-                              {entry.status === "waiting" ? (
-                                <>
-                                  <div className="text-lg font-black text-slate-800 dark:text-white tabular-nums">#{entry.tokenNumber}</div>
-                                  <div className="text-sm font-semibold text-blue-600 mt-0.5">{patientsAhead} ahead</div>
-                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 dark:text-zinc-300 mt-1">
-                                    Waiting
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <div className="text-lg font-black text-emerald-700 tabular-nums">#{entry.tokenNumber}</div>
-                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 mt-1">
-                                    In Treatment
-                                  </span>
-                                </>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                              <span className="font-mono text-[#0D7A64] dark:text-emerald-400">
+                                #{entry.tokenNumber}
+                              </span>
+                              <span className="text-zinc-300 dark:text-zinc-600">·</span>
+                              <span>{entry.patientName}</span>
+                              {isMyEntry && (
+                                <span className="rounded-full bg-[#0D7A64] px-2 py-0.5 text-[10px] font-semibold text-white">
+                                  You
+                                </span>
                               )}
                             </div>
+                            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                              {entry.doctorName} · {entry.departmentName}
+                            </p>
+                            {entry.isEmergency && (
+                              <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                                <AlertTriangle className="size-3" />
+                                Emergency Priority
+                              </p>
+                            )}
                           </div>
-                        </motion.div>
-                      );
-                    })}
-                  </AnimatePresence>
+                        </div>
+
+                        <div className="text-right">
+                          {entry.status === "waiting" ? (
+                            <>
+                              <p className="text-xs font-semibold text-[#0D7A64] dark:text-emerald-400">
+                                {patientsAhead} ahead
+                              </p>
+                              <span className="mt-1 inline-flex rounded-full border border-[#E5EEEC] bg-[#FAF8F5] px-2.5 py-0.5 text-[11px] font-medium dark:border-zinc-700 dark:bg-zinc-800">
+                                Waiting
+                              </span>
+                            </>
+                          ) : (
+                            <span className="inline-flex rounded-full bg-[#0D7A64] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                              In Treatment
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
 
                   {queueEntries.length === 0 && (
-                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-16 text-slate-500 dark:text-zinc-400">
-                      <Users className="h-16 w-16 mx-auto mb-4 text-slate-200" />
-                      <p className="text-lg font-medium">No patients in queue</p>
-                    </motion.div>
+                    <div className="py-14 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                      <UserIcon className="mx-auto mb-2 size-10 opacity-30" />
+                      <p className="font-medium">No patients currently in queue</p>
+                    </div>
                   )}
                 </div>
               </CardContent>
             </Card>
           </div>
 
-          {/* Stats Panel */}
           <div className="space-y-6">
-            <Card className="border-0 shadow-xl shadow-slate-200/50 rounded-2xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-sm overflow-hidden ring-1 ring-slate-100 dark:ring-zinc-800 border border-transparent dark:border-zinc-800">
-              <CardHeader className="bg-gradient-to-b from-slate-50/50 to-white dark:from-zinc-800/50 dark:to-zinc-900 px-6 py-5 border-b border-slate-100 dark:border-zinc-800">
-                <CardTitle className="flex items-center space-x-3 text-lg font-bold text-slate-800 dark:text-white">
-                  <div className="p-2 bg-blue-100/50 rounded-lg text-blue-600">
-                    <Activity className="h-4 w-4" />
-                  </div>
-                  <span>Queue Statistics</span>
+            <Card className={cardClass}>
+              <CardHeader className="border-b border-[#E5EEEC] px-6 py-4 dark:border-zinc-800">
+                <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                  <Activity className="size-4 text-[#0D7A64] dark:text-emerald-400" />
+                  Queue Summary
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-6">
-                <div className="space-y-5">
-                  <div className="flex justify-between items-center group">
-                    <span className="text-sm font-medium text-slate-500 dark:text-zinc-400">Total Waiting</span>
-                    <span className="font-bold text-xl text-slate-900 dark:text-white tabular-nums bg-slate-100 dark:bg-zinc-800 px-3 py-1 rounded-md">
-                      {queueEntries.filter(q => q.status === "waiting").length}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center group">
-                    <span className="text-sm font-medium text-slate-500 dark:text-zinc-400">In Treatment</span>
-                    <span className="font-bold text-xl text-emerald-600 tabular-nums bg-emerald-50 px-3 py-1 rounded-md">
-                      {queueEntries.filter(q => q.status === "in-treatment").length}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center group">
-                    <span className="text-sm font-medium text-slate-500 dark:text-zinc-400">Emergency Cases</span>
-                    <span className="font-bold text-xl text-red-600 tabular-nums bg-red-50 px-3 py-1 rounded-md">
-                      {queueEntries.filter(q => q.isEmergency).length}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center group pt-4 border-t border-slate-100 dark:border-zinc-800">
-                    <span className="text-sm font-semibold text-slate-700 dark:text-zinc-300">Avg Wait Time</span>
-                    <span className="font-bold text-xl text-blue-600 tabular-nums bg-blue-50 px-3 py-1 rounded-md">
-                      {waitingEntries.length > 0
-                        ? `~${Math.round(waitingEntries.reduce((s, q) => s + q.estimatedWaitTime, 0) / waitingEntries.length)} min`
-                        : "0 min"}
-                    </span>
-                  </div>
+              <CardContent className="space-y-4 p-6 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-500 dark:text-zinc-400">Total Waiting</span>
+                  <span className="font-bold tabular-nums">{waitingEntries.length}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-500 dark:text-zinc-400">In Treatment</span>
+                  <span className="font-bold tabular-nums text-[#0D7A64] dark:text-emerald-400">
+                    {queueEntries.filter((q) => q.status === "in-treatment").length}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-500 dark:text-zinc-400">Emergency Cases</span>
+                  <span className="font-bold tabular-nums text-red-600 dark:text-red-400">
+                    {queueEntries.filter((q) => q.isEmergency).length}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-[#E5EEEC] pt-3 dark:border-zinc-800">
+                  <span className="font-medium">Avg Wait Time</span>
+                  <span className="font-bold tabular-nums text-[#0D7A64] dark:text-emerald-400">
+                    {waitingEntries.length > 0
+                      ? `~${Math.round(
+                          waitingEntries.reduce((s, q) => s + q.estimatedWaitTime, 0) /
+                            waitingEntries.length,
+                        )} min`
+                      : "0 min"}
+                  </span>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="border-0 shadow-xl shadow-slate-200/50 rounded-2xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-sm overflow-hidden ring-1 ring-slate-100 dark:ring-zinc-800 border border-transparent dark:border-zinc-800">
-              <CardHeader className="bg-gradient-to-b from-slate-50/50 to-white dark:from-zinc-800/50 dark:to-zinc-900 px-6 py-5 border-b border-slate-100 dark:border-zinc-800">
-                <CardTitle className="flex items-center space-x-3 text-lg font-bold text-slate-800 dark:text-white">
-                  <div className="p-2 bg-purple-100/50 rounded-lg text-purple-600">
-                    <Clock className="h-4 w-4" />
-                  </div>
-                  <span>Department Status</span>
+            <Card className={cardClass}>
+              <CardHeader className="border-b border-[#E5EEEC] px-6 py-4 dark:border-zinc-800">
+                <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                  <Clock className="size-4 text-[#0D7A64] dark:text-emerald-400" />
+                  By Department
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-6">
-                <div className="space-y-4">
-                  {Array.from(new Set(queueEntries.map(q => q.departmentName))).map(dept => {
-                    const deptQueue = queueEntries.filter(q => q.departmentName === dept && q.status === "waiting");
-                    return (
-                      <div key={dept} className="flex justify-between items-center p-3 hover:bg-slate-50 dark:hover:bg-zinc-800/50 rounded-xl transition-colors">
-                        <div className="flex items-center gap-3">
-                          <div className="w-2 h-2 rounded-full bg-blue-500" />
-                          <span className="text-sm font-semibold text-slate-700 dark:text-zinc-300">{dept}</span>
-                        </div>
-                        <span className="text-sm font-bold text-slate-900 dark:text-white bg-white dark:bg-zinc-800 shadow-sm border border-slate-100 dark:border-zinc-700 px-3 py-1 rounded-full tabular-nums">
-                          {deptQueue.length} waiting
-                        </span>
-                      </div>
-                    );
-                  })}
-                  {queueEntries.length === 0 && <p className="text-sm text-slate-500 dark:text-zinc-400 text-center py-4">No active departments</p>}
-                </div>
+              <CardContent className="space-y-2.5 p-6 text-xs">
+                {Array.from(new Set(queueEntries.map((q) => q.departmentName))).map((dept) => {
+                  const deptQueue = queueEntries.filter(
+                    (q) => q.departmentName === dept && q.status === "waiting",
+                  );
+                  return (
+                    <div
+                      key={dept}
+                      className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 ${
+                        isDark ? "border-zinc-800 bg-zinc-950/50" : "border-[#E5EEEC] bg-[#FAF8F5]"
+                      }`}
+                    >
+                      <span className="font-semibold">{dept}</span>
+                      <span className="font-semibold text-[#0D7A64] dark:text-emerald-400">
+                        {deptQueue.length} waiting
+                      </span>
+                    </div>
+                  );
+                })}
+                {queueEntries.length === 0 && (
+                  <p className="py-4 text-center text-zinc-500 dark:text-zinc-400">
+                    No active departments
+                  </p>
+                )}
               </CardContent>
             </Card>
           </div>
         </div>
       </main>
+
+      <PatientMobileBottomNav activeRoute="waiting-room" />
+
+      {/* Accessible Cancel Queue Confirmation */}
+      <Dialog
+        open={Boolean(confirmCancelEntry)}
+        onOpenChange={(open) => !open && setConfirmCancelEntry(null)}
+      >
+        <DialogContent className="max-w-md rounded-2xl border border-[#E5EEEC] bg-white text-[#13221C] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold">Cancel your queue token?</DialogTitle>
+            <DialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
+              {confirmCancelEntry
+                ? `Token #${confirmCancelEntry.tokenNumber} in ${confirmCancelEntry.departmentName} will be released.`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => setConfirmCancelEntry(null)}
+            >
+              Stay in Queue
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!confirmCancelEntry || cancellingId === confirmCancelEntry.id}
+              className="rounded-full"
+              onClick={() => confirmCancelEntry && cancelQueue(confirmCancelEntry)}
+            >
+              Yes, Cancel Token
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Accessible Status Dialog */}
+      <Dialog
+        open={statusDialog.open}
+        onOpenChange={(open) => setStatusDialog((prev) => ({ ...prev, open }))}
+      >
+        <DialogContent className="max-w-md rounded-2xl border border-[#E5EEEC] bg-white text-[#13221C] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
+              <AlertCircle className="size-5 text-[#0D7A64] dark:text-emerald-400" />
+              {statusDialog.title}
+            </DialogTitle>
+            <DialogDescription className="text-sm text-zinc-600 dark:text-zinc-300">
+              {statusDialog.text}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              onClick={() => setStatusDialog((prev) => ({ ...prev, open: false }))}
+              className="rounded-full bg-[#0D7A64] text-white hover:bg-[#0A6250]"
+            >
+              OK
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

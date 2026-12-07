@@ -1,9 +1,11 @@
 package com.mediqueue.queue;
 
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,10 +38,13 @@ public class QueueController {
     }
 
     @GetMapping("/status")
-    Map<String, Object> status(@RequestParam(defaultValue = "default") String locationId,
+    Map<String, Object> status(Authentication authentication,
+                               @RequestParam(defaultValue = "default") String locationId,
                                @RequestParam(required = false) String hospitalId,
                                @RequestParam(required = false) String departmentId) {
-        return Map.of("success", true, "data", queues.status(locationId, hospitalId, departmentId));
+        boolean isStaff = authentication != null && authentication.getAuthorities().stream()
+            .anyMatch(authority -> List.of("ROLE_admin", "ROLE_doctor", "ROLE_staff").contains(authority.getAuthority()));
+        return Map.of("success", true, "data", queues.status(locationId, hospitalId, departmentId, isStaff));
     }
 
     @GetMapping("/mine/active")
