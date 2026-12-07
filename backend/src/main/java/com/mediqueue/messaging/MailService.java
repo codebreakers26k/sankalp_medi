@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -19,6 +21,7 @@ import org.springframework.web.util.HtmlUtils;
 
 @Service
 public class MailService {
+    private static final Logger log = LoggerFactory.getLogger(MailService.class);
     private final JavaMailSender sender;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
@@ -95,6 +98,9 @@ public class MailService {
             sender.send(message);
             return true;
         } catch (Exception exception) {
+            log.warn("Email delivery to {} failed via {}: {}", masked(to),
+                StringUtils.hasText(brevoApiKey) ? "Brevo API" : "SMTP",
+                exception.getMessage());
             return false;
         }
     }
@@ -120,5 +126,11 @@ public class MailService {
     private static String escaped(Map<String, Object> details, String key, String fallback) {
         Object value = details.get(key);
         return HtmlUtils.htmlEscape(value == null ? fallback : value.toString());
+    }
+
+    private static String masked(String email) {
+        int at = email.indexOf('@');
+        if (at <= 1) return "***";
+        return email.charAt(0) + "***" + email.substring(at);
     }
 }
