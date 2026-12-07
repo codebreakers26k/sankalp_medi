@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Search, RefreshCw } from "lucide-react";
 import PortalNavbar, { DOCTOR_NAV_LINKS } from "@/components/PortalNavbar";
+import { fetchDoctorWorkspace } from "@/lib/doctor-workspace";
 
 interface HistoryRecord {
   id: string;
@@ -22,6 +23,7 @@ export default function DoctorHistoryPage() {
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -31,24 +33,25 @@ export default function DoctorHistoryPage() {
     }
   }, [isLoaded, isSignedIn, router]);
 
+  const fetchHistory = useCallback(async () => {
+    setLoading(true);
+    try {
+      if (!user) return;
+      setError(null);
+      const data = await fetchDoctorWorkspace(user);
+      setHistory((data.history || []) as unknown as HistoryRecord[]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load consultation history.");
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
   useEffect(() => {
     if (isLoaded && isSignedIn && user) {
       fetchHistory();
     }
-  }, [isLoaded, isSignedIn, user]);
-
-  const fetchHistory = async () => {
-    try {
-      const response = await fetch("/backend-api/doctor/workspace", { cache: "no-store" });
-      if (!response.ok) throw new Error(await response.text());
-      const { data } = await response.json();
-      setHistory(data.history || []);
-    } catch (err) {
-      console.error("Error fetching history:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [fetchHistory, isLoaded, isSignedIn, user]);
 
   const filtered = history.filter((item) =>
     search ? item.patient_name?.toLowerCase().includes(search.toLowerCase()) : true
@@ -61,7 +64,6 @@ export default function DoctorHistoryPage() {
         activeKey="history"
         brandHref="/doctor"
         brandSub="Doctor"
-        showProfile={false}
         rightAction={
           <button
             type="button"
@@ -75,6 +77,11 @@ export default function DoctorHistoryPage() {
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {error && (
+          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+            {error}
+          </div>
+        )}
         <div>
           <h1 className="font-serif text-2xl font-semibold text-[#0F241F]">
             Patient Consultation History

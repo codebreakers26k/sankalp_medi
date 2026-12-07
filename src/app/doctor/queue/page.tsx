@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -20,6 +20,7 @@ import {
   Plus,
 } from "lucide-react";
 import PortalNavbar, { DOCTOR_NAV_LINKS } from "@/components/PortalNavbar";
+import { fetchDoctorWorkspace } from "@/lib/doctor-workspace";
 
 interface QueuePatient {
   id: string;
@@ -57,6 +58,7 @@ export default function DoctorQueuePage() {
   const [doctorInfo, setDoctorInfo] = useState<any>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [admittingId, setAdmittingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -66,36 +68,36 @@ export default function DoctorQueuePage() {
     }
   }, [isLoaded, isSignedIn, router]);
 
+  const fetchQueueData = useCallback(async () => {
+    try {
+      if (!user) return;
+      setError(null);
+      const workspace = await fetchDoctorWorkspace(user);
+      setDoctorInfo(workspace.doctor);
+      setQueue((workspace.queue || []) as unknown as QueuePatient[]);
+      setAppointments((workspace.appointments || []) as unknown as ScheduledAppointment[]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load the live queue.");
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
   useEffect(() => {
     if (isLoaded && isSignedIn && user) {
       fetchQueueData();
     }
-  }, [isLoaded, isSignedIn, user]);
+  }, [fetchQueueData, isLoaded, isSignedIn, user]);
 
   useEffect(() => {
     if (!doctorInfo) return;
     const interval = window.setInterval(fetchQueueData, 15_000);
     return () => window.clearInterval(interval);
-  }, [doctorInfo]);
-
-  const fetchQueueData = async () => {
-    try {
-      const response = await fetch("/backend-api/doctor/workspace", { cache: "no-store" });
-      if (!response.ok) throw new Error(await response.text());
-      const { data: workspace } = await response.json();
-      setDoctorInfo(workspace.doctor);
-      setQueue(workspace.queue || []);
-      setAppointments(workspace.appointments || []);
-    } catch (err) {
-      console.error("Error fetching queue & appointments:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [doctorInfo, fetchQueueData]);
 
   const callNextPatient = async () => {
-    if (queue.length === 0) return;
-    const next = queue[0];
+    const next = queue.find((patient) => patient.status === "waiting");
+    if (!next) return;
     setActionLoading(true);
     try {
       const response = await fetch(`/backend-api/doctor/queue/${next.id}/status`, {
@@ -103,10 +105,10 @@ export default function DoctorQueuePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "in-treatment" }),
       });
-      if (!response.ok) throw new Error(await response.text());
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || "Could not call patient");
       await fetchQueueData();
     } catch (error) {
-      console.error("Error calling next patient:", error);
+      setError(error instanceof Error ? error.message : "Could not call patient.");
     } finally {
       setActionLoading(false);
     }
@@ -123,10 +125,10 @@ export default function DoctorQueuePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ position: targetPos }),
       });
-      if (!response.ok) throw new Error(await response.text());
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || "Could not reorder queue");
       await fetchQueueData();
     } catch (error) {
-      console.error("Error reordering patient:", error);
+      setError(error instanceof Error ? error.message : "Could not reorder queue.");
     }
   };
 
@@ -137,10 +139,10 @@ export default function DoctorQueuePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "completed" }),
       });
-      if (!response.ok) throw new Error(await response.text());
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || "Could not complete consultation");
       await fetchQueueData();
     } catch (error) {
-      console.error("Error completing patient:", error);
+      setError(error instanceof Error ? error.message : "Could not complete consultation.");
     }
   };
 
@@ -150,13 +152,12 @@ export default function DoctorQueuePage() {
       const response = await fetch(`/backend-api/doctor/appointments/${appt.id}/admit`, {
         method: "POST",
       });
-      if (!response.ok) throw new Error(await response.text());
-      const admitted = await response.json();
-      alert(`✅ Patient ${appt.patient_name} admitted to Live Queue! Token: ${admitted.token_number}`);
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || "Could not admit patient");
+      const { data: admitted } = await response.json();
+      alert(`Patient ${appt.patient_name} admitted to the live queue. Token: ${admitted.token_number}`);
       await fetchQueueData();
-    } catch (err: any) {
-      console.error("Error admitting appointment:", err);
-      alert(`Could not admit patient to queue: ${err?.message || "Unknown error"}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not admit patient to queue.");
     } finally {
       setAdmittingId(null);
     }
@@ -169,7 +170,6 @@ export default function DoctorQueuePage() {
         activeKey="queue"
         brandHref="/doctor"
         brandSub="Doctor"
-        showProfile={false}
         rightAction={
           <div className="flex items-center gap-1.5">
             <button
@@ -195,6 +195,11 @@ export default function DoctorQueuePage() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {error && (
+          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+            {error}
+          </div>
+        )}
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="font-serif text-2xl font-semibold text-[#0F241F]">

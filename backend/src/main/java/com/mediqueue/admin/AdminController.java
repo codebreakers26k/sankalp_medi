@@ -86,9 +86,10 @@ public class AdminController {
         require(body, "name", "email", "phone", "hospital_id", "department_id", "specialization", "qualification");
         Map<String, Object> doctor = jdbc.sql("""
             INSERT INTO doctors(name,email,phone,hospital_id,department_id,specialization,qualification,experience,rating,
-              average_treatment_time,is_on_leave,availability)
+              average_treatment_time,is_on_leave,availability,user_id)
             VALUES (:name,:email,:phone,CAST(:hospital AS uuid),CAST(:department AS uuid),:specialization,:qualification,
-              :experience,:rating,:treatment,false,'[]'::jsonb) RETURNING *
+              :experience,:rating,:treatment,false,'[]'::jsonb,
+              (SELECT id FROM users WHERE lower(email)=lower(:email) LIMIT 1)) RETURNING *
             """).param("name", body.get("name")).param("email", body.get("email")).param("phone", body.get("phone"))
             .param("hospital", body.get("hospital_id")).param("department", body.get("department_id"))
             .param("specialization", body.get("specialization")).param("qualification", body.get("qualification"))
@@ -105,6 +106,13 @@ public class AdminController {
         CurrentUser.requireRole(jwt, "admin");
         Map<String, Object> current = jdbc.sql("SELECT * FROM doctors WHERE id=CAST(:id AS uuid)").param("id", id).query().listOfRows().stream().findFirst()
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Doctor not found"));
+        if (Boolean.TRUE.equals(current.get("is_emergency_doctor"))) {
+            boolean movesHospital = body.containsKey("hospital_id") && !String.valueOf(current.get("hospital_id")).equals(String.valueOf(body.get("hospital_id")));
+            boolean movesDepartment = body.containsKey("department_id") && !String.valueOf(current.get("department_id")).equals(String.valueOf(body.get("department_id")));
+            if (movesHospital || movesDepartment) {
+                throw new ApiException(HttpStatus.CONFLICT, "Fixed emergency doctors cannot be moved to another hospital or department");
+            }
+        }
         Map<String, Object> doctor = jdbc.sql("""
             UPDATE doctors SET name=:name,email=:email,phone=:phone,hospital_id=CAST(:hospital AS uuid),
               department_id=CAST(:department AS uuid),specialization=:specialization,qualification=:qualification,
@@ -123,6 +131,11 @@ public class AdminController {
     @DeleteMapping("/doctors/{id}")
     Map<String, Object> deleteDoctor(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
         CurrentUser.requireRole(jwt, "admin");
+        boolean fixedEmergencyDoctor = jdbc.sql("SELECT COALESCE(is_emergency_doctor,false) FROM doctors WHERE id=CAST(:id AS uuid)")
+            .param("id", id).query(Boolean.class).optional().orElse(false);
+        if (fixedEmergencyDoctor) {
+            throw new ApiException(HttpStatus.CONFLICT, "Each hospital must keep its two fixed emergency doctors");
+        }
         int changed = jdbc.sql("DELETE FROM doctors WHERE id=CAST(:id AS uuid)").param("id", id).update();
         if (changed == 0) throw new ApiException(HttpStatus.NOT_FOUND, "Doctor not found");
         audit(jwt, "doctor.deleted", Map.of("doctorId", id));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import {
@@ -13,16 +13,26 @@ import {
   Plus,
   FileText,
   AlertCircle,
+  Trash2,
+  Building2,
 } from "lucide-react";
 import { format } from "date-fns";
 import { GlassCalendar } from "@/components/ui/glass-calendar";
 import PortalNavbar, { DOCTOR_NAV_LINKS } from "@/components/PortalNavbar";
+import { fetchDoctorWorkspace, type DoctorProfile } from "@/lib/doctor-workspace";
 
 interface CalendarAppointment {
   id: string;
   patient_name: string;
   time_slot: string;
   status: string;
+  isCustomEvent?: boolean;
+}
+
+interface DoctorNote {
+  id: string;
+  note_date: string;
+  content: string;
 }
 
 export default function DoctorCalendarPage() {
@@ -31,10 +41,11 @@ export default function DoctorCalendarPage() {
 
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [appointments, setAppointments] = useState<CalendarAppointment[]>([]);
-  const [notes, setNotes] = useState<string[]>([
-    "Review cardiovascular telemetry reports before morning OPD.",
-    "Ward rounds scheduled in ICU Block B at 1:45 PM.",
-  ]);
+  const [notes, setNotes] = useState<DoctorNote[]>([]);
+  const [doctor, setDoctor] = useState<DoctorProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [newNoteInput, setNewNoteInput] = useState("");
   const [showNoteModal, setShowNoteModal] = useState(false);
   const [showEventModal, setShowEventModal] = useState(false);
@@ -49,46 +60,97 @@ export default function DoctorCalendarPage() {
     }
   }, [isLoaded, isSignedIn, router]);
 
+  const fetchAppointmentsForDate = useCallback(async (date: Date) => {
+    setLoading(true);
+    try {
+      if (!user) return;
+      setError(null);
+      const dateStr = format(date, "yyyy-MM-dd");
+      const data = await fetchDoctorWorkspace(user);
+      setDoctor(data.doctor);
+      const booked = (data.allAppointments || [])
+        .filter((appointment) => String(appointment.date || "").split("T")[0] === dateStr)
+        .map((appointment) => appointment as unknown as CalendarAppointment);
+      const events = (data.events || [])
+        .filter((event) => String(event.event_date || "").split("T")[0] === dateStr)
+        .map((event) => ({
+          id: String(event.id),
+          patient_name: String(event.title),
+          time_slot: String(event.time_slot),
+          status: String(event.status || "scheduled"),
+          isCustomEvent: true,
+        }));
+      setAppointments([...booked, ...events].sort((a, b) => a.time_slot.localeCompare(b.time_slot)));
+      setNotes((data.notes || []).filter((note) => String(note.note_date || "").split("T")[0] === dateStr) as unknown as DoctorNote[]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load the duty calendar.");
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
   useEffect(() => {
     if (isLoaded && isSignedIn && user) {
       fetchAppointmentsForDate(selectedDate);
     }
-  }, [selectedDate, isLoaded, isSignedIn, user]);
+  }, [fetchAppointmentsForDate, selectedDate, isLoaded, isSignedIn, user]);
 
-  const fetchAppointmentsForDate = async (date: Date) => {
+  const handleAddNote = async () => {
+    if (!newNoteInput.trim()) return;
+    setSaving(true);
     try {
-      const dateStr = format(date, "yyyy-MM-dd");
-      const response = await fetch("/backend-api/doctor/workspace", { cache: "no-store" });
-      if (!response.ok) throw new Error(await response.text());
-      const { data } = await response.json();
-      setAppointments((data.allAppointments || []).filter((appointment: any) =>
-        appointment.date?.split("T")[0] === dateStr
-      ));
+      const response = await fetch("/backend-api/doctor/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note_date: format(selectedDate, "yyyy-MM-dd"), content: newNoteInput.trim() }),
+      });
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || "Could not save note");
+      setNewNoteInput("");
+      setShowNoteModal(false);
+      await fetchAppointmentsForDate(selectedDate);
     } catch (err) {
-      console.error("Error fetching appointments for date:", err);
+      setError(err instanceof Error ? err.message : "Could not save note.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleAddNote = () => {
-    if (!newNoteInput.trim()) return;
-    setNotes((prev) => [...prev, newNoteInput.trim()]);
-    setNewNoteInput("");
-    setShowNoteModal(false);
+  const handleCreateEvent = async () => {
+    if (!newEventTitle.trim()) return;
+    setSaving(true);
+    try {
+      const response = await fetch("/backend-api/doctor/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event_date: format(selectedDate, "yyyy-MM-dd"), title: newEventTitle.trim(), time_slot: newEventTime }),
+      });
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || "Could not schedule event");
+      setNewEventTitle("");
+      setShowEventModal(false);
+      await fetchAppointmentsForDate(selectedDate);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not schedule event.");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleCreateEvent = () => {
-    if (!newEventTitle.trim()) return;
-    setAppointments((prev) => [
-      ...prev,
-      {
-        id: `custom-${Date.now()}`,
-        patient_name: newEventTitle.trim(),
-        time_slot: newEventTime,
-        status: "confirmed",
-      },
-    ]);
-    setNewEventTitle("");
-    setShowEventModal(false);
+  const deleteNote = async (noteId: string) => {
+    const response = await fetch(`/backend-api/doctor/notes/${noteId}`, { method: "DELETE" });
+    if (!response.ok) {
+      setError((await response.json().catch(() => null))?.error || "Could not delete note.");
+      return;
+    }
+    await fetchAppointmentsForDate(selectedDate);
+  };
+
+  const deleteEvent = async (eventId: string) => {
+    const response = await fetch(`/backend-api/doctor/events/${eventId}`, { method: "DELETE" });
+    if (!response.ok) {
+      setError((await response.json().catch(() => null))?.error || "Could not delete event.");
+      return;
+    }
+    await fetchAppointmentsForDate(selectedDate);
   };
 
   return (
@@ -98,11 +160,15 @@ export default function DoctorCalendarPage() {
         activeKey="calendar"
         brandHref="/doctor"
         brandSub="Doctor"
-        showProfile={false}
       />
 
       {/* ── Main Content ──────────────────────────────────────────────── */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {error && (
+          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+            {error}
+          </div>
+        )}
         <div>
           <h1 className="font-serif text-2xl font-semibold text-[#0F241F]">
             Clinical Duty Calendar
@@ -170,25 +236,25 @@ export default function DoctorCalendarPage() {
                 </div>
               </div>
 
-              {/* Shift Details */}
+              {/* Dynamic assignment details */}
               <div className="grid sm:grid-cols-2 gap-3 mt-4">
                 <div className="p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-100 dark:border-zinc-800 flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs">
-                    <Clock className="w-4 h-4" />
+                    <Building2 className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-zinc-400 block">Morning OPD</span>
-                    <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">09:00 AM – 01:30 PM (Room 204)</span>
+                    <span className="text-[10px] uppercase font-bold text-zinc-400 block">Assigned Hospital</span>
+                    <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">{doctor?.hospital_name || "Not assigned"}</span>
                   </div>
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-100 dark:border-zinc-800 flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs">
-                    <Clock className="w-4 h-4" />
+                    <Stethoscope className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-zinc-400 block">Evening OPD</span>
-                    <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">02:30 PM – 05:30 PM (Room 204)</span>
+                    <span className="text-[10px] uppercase font-bold text-zinc-400 block">Department</span>
+                    <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">{doctor?.department_name || doctor?.specialization || "Not assigned"}</span>
                   </div>
                 </div>
               </div>
@@ -206,7 +272,9 @@ export default function DoctorCalendarPage() {
                 </span>
               </div>
 
-              {appointments.length === 0 ? (
+              {loading ? (
+                <div className="py-10 text-center text-xs text-zinc-500">Loading schedule...</div>
+              ) : appointments.length === 0 ? (
                 <div className="text-center py-10 border border-dashed rounded-2xl border-zinc-200 dark:border-zinc-800">
                   <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2 opacity-70" />
                   <p className="font-semibold text-sm text-zinc-800 dark:text-zinc-200">
@@ -239,6 +307,11 @@ export default function DoctorCalendarPage() {
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400">
                         {appt.status}
                       </span>
+                      {appt.isCustomEvent && (
+                        <button onClick={() => deleteEvent(appt.id)} className="ml-2 p-1 text-zinc-400 hover:text-red-600" title="Delete event">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -261,15 +334,19 @@ export default function DoctorCalendarPage() {
               </div>
 
               <div className="space-y-2.5">
-                {notes.map((note, idx) => (
+                {notes.length === 0 && <p className="text-xs text-zinc-400">No notes saved for this date.</p>}
+                {notes.map((note) => (
                   <div
-                    key={idx}
+                    key={note.id}
                     className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-100 dark:border-zinc-800 flex items-start gap-3"
                   >
                     <span className="w-2 h-2 rounded-full bg-amber-400 mt-1.5 shrink-0" />
                     <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
-                      {note}
+                      {note.content}
                     </p>
+                    <button onClick={() => deleteNote(note.id)} className="ml-auto p-1 text-zinc-400 hover:text-red-600" title="Delete note">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -303,9 +380,10 @@ export default function DoctorCalendarPage() {
               </button>
               <button
                 onClick={handleAddNote}
+                disabled={saving}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
               >
-                Save Note
+                {saving ? "Saving..." : "Save Note"}
               </button>
             </div>
           </div>
@@ -357,9 +435,10 @@ export default function DoctorCalendarPage() {
               </button>
               <button
                 onClick={handleCreateEvent}
+                disabled={saving}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
               >
-                Schedule Slot
+                {saving ? "Saving..." : "Schedule Slot"}
               </button>
             </div>
           </div>

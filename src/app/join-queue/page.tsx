@@ -498,7 +498,6 @@ export default function JoinQueuePage() {
                 <motion.div whileHover={{ scale: 1.02 }}>
                   <EmergencyButton 
                     hospitalId={selectedHospital}
-                    departmentId={selectedDepartment}
                     onEmergencyCreated={(data) => {
                       console.log('Emergency created:', data);
                     }}

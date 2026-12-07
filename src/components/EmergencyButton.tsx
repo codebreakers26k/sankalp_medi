@@ -4,16 +4,15 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useUser } from "@clerk/nextjs";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, Clock, User, Activity, X } from "lucide-react";
+import { AlertTriangle, Clock, X } from "lucide-react";
 import { QRCodePopup } from "./QRCodePopup";
 
 interface EmergencyButtonProps {
   hospitalId: string;
-  departmentId: string;
   onEmergencyCreated?: (data: any) => void;
 }
 
-export function EmergencyButton({ hospitalId, departmentId, onEmergencyCreated }: EmergencyButtonProps) {
+export function EmergencyButton({ hospitalId, onEmergencyCreated }: EmergencyButtonProps) {
   const { user } = useUser();
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -131,7 +130,7 @@ export function EmergencyButton({ hospitalId, departmentId, onEmergencyCreated }
                   <div>
                     <h3 className="font-semibold text-red-900 dark:text-red-200">Emergency Protocol</h3>
                     <p className="text-sm text-red-700 dark:text-red-300 mt-1">
-                      Patient will be placed at the front of the queue with immediate priority and assigned to the Emergency department doctor.
+                      Patient will be placed at the front of the queue and automatically assigned to one of this hospital&apos;s two fixed emergency doctors.
                     </p>
                   </div>
                 </div>
@@ -147,7 +146,7 @@ export function EmergencyButton({ hospitalId, departmentId, onEmergencyCreated }
                 <ul className="text-sm text-gray-600 dark:text-zinc-300 space-y-1">
                   <li>• Placed at #1 position in queue</li>
                   <li>• Assigned to Emergency department</li>
-                  <li>• Doctor notified immediately</li>
+                  <li>• Less-busy emergency doctor assigned automatically</li>
                   <li>• Zero wait time</li>
                   <li>• Admin alerted</li>
                 </ul>

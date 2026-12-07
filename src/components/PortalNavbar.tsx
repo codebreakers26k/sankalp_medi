@@ -8,6 +8,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { LayoutDashboard, LogOut, Menu, X } from "lucide-react";
 
 import ProfileDropdown, { type Account, type ProfileMenuItem } from "@/components/kokonutui/profile-dropdown";
+import { useTheme } from "@/components/theme-provider";
 
 export interface PortalNavLink {
   label: string;
@@ -72,6 +73,7 @@ export default function PortalNavbar({
   const { isLoaded, isSignedIn, user } = useUser();
   const { signOut } = useClerk();
   const router = useRouter();
+  const { isDark } = useTheme();
   const reducedMotion = useReducedMotion();
   const layoutGroupId = useId();
   const [scrolled, setScrolled] = useState(false);
@@ -128,8 +130,12 @@ export default function PortalNavbar({
       "transition-colors duration-200",
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#607D6D] focus-visible:ring-offset-2",
       active
-        ? "text-[#FAF8F5]"
-        : "text-[#43564D] hover:bg-[#E8E2D8]/70 hover:text-[#13221C]",
+        ? isDark
+          ? "text-[#17332A]"
+          : "text-[#FAF8F5]"
+        : isDark
+          ? "text-zinc-300 hover:bg-white/8 hover:text-white"
+          : "text-[#43564D] hover:bg-[#E8E2D8]/70 hover:text-[#13221C]",
     ].join(" ");
   };
 
@@ -151,7 +157,9 @@ export default function PortalNavbar({
             "pointer-events-auto mx-auto flex items-center justify-between overflow-visible",
             "transition-[width,max-width,height,padding,background-color,border-color,border-radius,box-shadow,backdrop-filter] duration-[380ms] ease-out",
             scrolled
-              ? "h-14 w-[calc(100vw-1.5rem)] rounded-full border border-[#273C33]/15 bg-[#F8F4EC]/90 px-2.5 shadow-[0_14px_38px_rgba(31,45,41,0.14)] backdrop-blur-xl backdrop-saturate-150 min-[1081px]:w-fit"
+              ? isDark
+                ? "h-14 w-[calc(100vw-1.5rem)] rounded-full border border-[#799487]/25 bg-[#13211E]/88 px-2.5 shadow-[0_14px_38px_rgba(0,0,0,0.28)] backdrop-blur-xl backdrop-saturate-150 min-[1081px]:w-fit"
+                : "h-14 w-[calc(100vw-1.5rem)] rounded-full border border-[#273C33]/15 bg-[#F8F4EC]/88 px-2.5 shadow-[0_14px_38px_rgba(31,45,41,0.14)] backdrop-blur-xl backdrop-saturate-150 min-[1081px]:w-fit"
               : "h-[68px] w-full max-w-7xl px-1 sm:px-3",
           ].join(" ")}
         >
@@ -167,7 +175,7 @@ export default function PortalNavbar({
             >
               ✚
             </span>
-            <span className="whitespace-nowrap text-[15px] sm:text-[16px] font-semibold tracking-tight text-[#1E293B]">
+            <span className={`whitespace-nowrap text-[15px] sm:text-[16px] font-semibold tracking-tight ${isDark ? "text-[#F6F3EB]" : "text-[#1E293B]"}`}>
               MediQueue{" "}
               {brandSub ? (
                 <span className="font-serif italic font-normal text-[#0D7A64]">{brandSub}</span>
@@ -194,7 +202,7 @@ export default function PortalNavbar({
                       transition={
                         reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }
                       }
-                      className="absolute inset-0 rounded-full bg-[#1F2D29] shadow-sm"
+                      className={`absolute inset-0 rounded-full shadow-sm ${isDark ? "bg-[#F4F1E9]" : "bg-[#1F2D29]"}`}
                     />
                   )}
                   <span className="relative z-10">{item.label}</span>
@@ -220,7 +228,7 @@ export default function PortalNavbar({
                   type="button"
                   onClick={handleSignOut}
                   title="Sign out"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#273C33]/15 bg-white/80 px-3 text-xs font-semibold text-[#263A32] hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition-colors cursor-pointer"
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors cursor-pointer ${isDark ? "border-white/15 bg-white/5 text-zinc-200 hover:border-red-900 hover:bg-red-950/50 hover:text-red-300" : "border-[#273C33]/15 bg-white/80 text-[#263A32] hover:border-red-200 hover:bg-red-50 hover:text-red-700"}`}
                 >
                   <LogOut className="size-3.5" aria-hidden="true" />
                   <span>Logout</span>
@@ -229,7 +237,7 @@ export default function PortalNavbar({
             ) : isLoaded ? (
               <Link
                 href="/sign-in"
-                className="flex min-h-10 items-center rounded-full px-4 text-[13px] font-semibold text-[#263A32] hover:bg-[#E8E2D8]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#607D6D]"
+                className={`flex min-h-10 items-center rounded-full px-4 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#607D6D] ${isDark ? "text-[#F4F1E9] hover:bg-white/8" : "text-[#263A32] hover:bg-[#E8E2D8]/70"}`}
               >
                 Login
               </Link>
@@ -245,7 +253,7 @@ export default function PortalNavbar({
               aria-label="Open navigation menu"
               aria-expanded={drawerOpen}
               onClick={() => setDrawerOpen(true)}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full text-[#263A32] hover:bg-[#E8E2D8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#607D6D]"
+              className={`flex size-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#607D6D] ${isDark ? "text-zinc-100 hover:bg-white/10" : "text-[#263A32] hover:bg-[#E8E2D8]"}`}
             >
               <Menu className="size-5" aria-hidden="true" />
             </button>
@@ -269,7 +277,7 @@ export default function PortalNavbar({
           aria-label="Mobile navigation"
           aria-hidden={!drawerOpen}
           inert={!drawerOpen}
-          className={`pointer-events-auto fixed right-0 top-0 z-[70] flex h-dvh w-80 max-w-[88vw] flex-col border-l border-[#273C33]/15 bg-[#F8F4EC] p-5 text-[#13221C] shadow-2xl transition-transform duration-300 ease-out min-[1081px]:hidden ${
+          className={`pointer-events-auto fixed right-0 top-0 z-[70] flex h-dvh w-80 max-w-[88vw] flex-col border-l p-5 shadow-2xl transition-transform duration-300 ease-out min-[1081px]:hidden ${isDark ? "border-[#799487]/20 bg-[#101B18] text-zinc-100" : "border-[#273C33]/15 bg-[#F8F4EC] text-[#13221C]"} ${
             drawerOpen ? "translate-x-0" : "translate-x-full"
           }`}
         >
@@ -287,7 +295,7 @@ export default function PortalNavbar({
               type="button"
               aria-label="Close navigation menu"
               onClick={() => closeDrawer(true)}
-              className="flex size-10 items-center justify-center rounded-full hover:bg-[#E8E2D8]"
+              className={`flex size-10 items-center justify-center rounded-full ${isDark ? "hover:bg-white/10" : "hover:bg-[#E8E2D8]"}`}
             >
               <X className="size-5" aria-hidden="true" />
             </button>
@@ -303,7 +311,7 @@ export default function PortalNavbar({
                   onClick={() => closeDrawer()}
                   aria-current={active ? "page" : undefined}
                   className={`${navLinkClass(item.key)} justify-start px-4 text-sm ${
-                    active ? "bg-[#1F2D29]" : ""
+                    active ? (isDark ? "bg-[#F4F1E9]" : "bg-[#1F2D29]") : ""
                   }`}
                 >
                   <span className="relative z-10">{item.label}</span>
@@ -314,7 +322,7 @@ export default function PortalNavbar({
 
           {mobileExtra && <div className="mt-4">{mobileExtra}</div>}
 
-          <div className="mt-auto space-y-3 border-t border-[#273C33]/12 pt-5">
+          <div className={`mt-auto space-y-3 border-t pt-5 ${isDark ? "border-white/10" : "border-[#273C33]/12"}`}>
             {isLoaded && isSignedIn ? (
               <>
                 <Link
@@ -328,7 +336,7 @@ export default function PortalNavbar({
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="flex min-h-11 w-full items-center justify-center rounded-full border border-[#273C33]/20 px-4 text-sm font-semibold hover:bg-[#E8E2D8]"
+                  className={`flex min-h-11 w-full items-center justify-center rounded-full border px-4 text-sm font-semibold ${isDark ? "border-white/15 hover:bg-white/8" : "border-[#273C33]/20 hover:bg-[#E8E2D8]"}`}
                 >
                   Sign out
                 </button>
@@ -337,7 +345,7 @@ export default function PortalNavbar({
               <Link
                 href="/sign-in"
                 onClick={() => closeDrawer()}
-                className="flex min-h-11 items-center justify-center rounded-full border border-[#273C33]/20 px-4 text-sm font-semibold hover:bg-[#E8E2D8]"
+                className={`flex min-h-11 items-center justify-center rounded-full border px-4 text-sm font-semibold ${isDark ? "border-white/15 hover:bg-white/8" : "border-[#273C33]/20 hover:bg-[#E8E2D8]"}`}
               >
                 Login
               </Link>

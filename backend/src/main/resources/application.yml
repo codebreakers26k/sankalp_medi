@@ -21,6 +21,10 @@ spring:
     enabled: ${FLYWAY_ENABLED:true}
     baseline-on-migrate: true
     baseline-version: 0
+    # The shared development database contains one historical migration that
+    # predates this repository. Keep validating all present migrations while
+    # allowing that already-applied legacy entry to remain untouched.
+    ignore-migration-patterns: "*:missing"
   security:
     oauth2:
       resourceserver:

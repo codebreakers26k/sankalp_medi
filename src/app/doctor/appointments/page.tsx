@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import {
@@ -16,6 +16,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import PortalNavbar, { DOCTOR_NAV_LINKS } from "@/components/PortalNavbar";
+import { fetchDoctorWorkspace } from "@/lib/doctor-workspace";
 
 interface Appointment {
   id: string;
@@ -43,6 +44,7 @@ export default function DoctorAppointmentsPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [doctorInfo, setDoctorInfo] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -52,34 +54,32 @@ export default function DoctorAppointmentsPage() {
     }
   }, [isLoaded, isSignedIn, router]);
 
-  useEffect(() => {
-    if (isLoaded && isSignedIn && user) {
-      fetchAppointments();
-    }
-  }, [isLoaded, isSignedIn, user]);
-
-  const fetchAppointments = async () => {
+  const fetchAppointments = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch("/backend-api/doctor/workspace", { cache: "no-store" });
-      if (!response.ok) throw new Error(await response.text());
-      const { data: workspace } = await response.json();
+      if (!user) return;
+      setError(null);
+      const workspace = await fetchDoctorWorkspace(user);
       setDoctorInfo(workspace.doctor);
-      const list = workspace.allAppointments || [];
+      const list = (workspace.allAppointments || []) as unknown as Appointment[];
       setAppointments(list);
 
       // Smart initial tab selection: if today has appointments, select today, else all
       const today = new Date().toISOString().split("T")[0];
       const hasToday = list.some((a: Appointment) => (a.date ? a.date.split("T")[0] : "") === today);
-      if (hasToday && filter === "all") {
-        setFilter("today");
-      }
+      setFilter((current) => hasToday && current === "all" ? "today" : current);
     } catch (err) {
-      console.error("Error fetching appointments:", err);
+      setError(err instanceof Error ? err.message : "Could not load appointments.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (isLoaded && isSignedIn && user) {
+      fetchAppointments();
+    }
+  }, [fetchAppointments, isLoaded, isSignedIn, user]);
 
   const today = new Date().toISOString().split("T")[0];
   const getDateOnly = (d?: string) => (d ? d.split("T")[0] : "");
@@ -100,13 +100,12 @@ export default function DoctorAppointmentsPage() {
     setActionLoading(appt.id);
     try {
       const response = await fetch(`/backend-api/doctor/appointments/${appt.id}/admit`, { method: "POST" });
-      if (!response.ok) throw new Error(await response.text());
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || "Could not admit patient");
       const { data } = await response.json();
       alert(`✅ Patient ${appt.patient_name} admitted to Live Queue! Token: ${data.token_number}`);
       await fetchAppointments();
-    } catch (err: any) {
-      console.error("Error admitting patient to queue:", err);
-      alert(`Failed to admit patient: ${err?.message || "Unknown error"}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not admit patient.");
     } finally {
       setActionLoading(null);
     }
@@ -120,10 +119,10 @@ export default function DoctorAppointmentsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-      if (!response.ok) throw new Error(await response.text());
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || "Could not update appointment");
       await fetchAppointments();
-    } catch (err: any) {
-      console.error("Error updating appointment status:", err);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update appointment.");
     } finally {
       setActionLoading(null);
     }
@@ -136,7 +135,6 @@ export default function DoctorAppointmentsPage() {
         activeKey="appointments"
         brandHref="/doctor"
         brandSub="Doctor"
-        showProfile={false}
         rightAction={
           <button
             type="button"
@@ -150,6 +148,11 @@ export default function DoctorAppointmentsPage() {
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {error && (
+          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+            {error}
+          </div>
+        )}
         <div>
           <h1 className="font-serif text-2xl font-semibold text-[#0F241F]">
             Scheduled Appointments

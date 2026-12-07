@@ -44,7 +44,13 @@ public class CatalogController {
 
     @GetMapping("/hospitals")
     Map<String, Object> hospitals() {
-        List<Map<String, Object>> data = jdbc.sql("SELECT * FROM hospitals WHERE COALESCE(is_active, true) ORDER BY name")
+        List<Map<String, Object>> data = jdbc.sql("""
+            SELECT h.*,
+              (SELECT COUNT(*) FROM doctors d WHERE d.hospital_id=h.id AND d.is_emergency_doctor=true) AS emergency_doctor_count
+            FROM hospitals h
+            WHERE COALESCE(h.is_active, true)
+            ORDER BY h.name
+            """)
             .query().listOfRows();
         return Map.of("success", true, "data", data, "count", data.size());
     }
@@ -59,7 +65,7 @@ public class CatalogController {
     @GetMapping("/doctors")
     Map<String, Object> doctors(@RequestParam(required = false) String hospitalId,
                                 @RequestParam(required = false) String departmentId) {
-        StringBuilder sql = new StringBuilder("SELECT * FROM doctors WHERE COALESCE(is_on_leave, false) = false");
+        StringBuilder sql = new StringBuilder("SELECT * FROM doctors WHERE COALESCE(is_on_leave, false) = false AND COALESCE(is_emergency_doctor, false) = false");
         if (hospitalId != null && !hospitalId.isBlank()) sql.append(" AND hospital_id = CAST(:hospitalId AS uuid)");
         if (departmentId != null && !departmentId.isBlank()) sql.append(" AND department_id = CAST(:departmentId AS uuid)");
         sql.append(" ORDER BY rating DESC NULLS LAST, name");

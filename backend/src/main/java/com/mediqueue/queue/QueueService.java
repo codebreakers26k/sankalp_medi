@@ -98,7 +98,7 @@ public class QueueService {
             severity = severity.toLowerCase();
         }
         ensureUserExists(userId);
-        Map<String, Object> hospital = jdbc.sql("SELECT id, name FROM hospitals WHERE id=CAST(:hospital AS uuid) LIMIT 1")
+        Map<String, Object> hospital = jdbc.sql("SELECT id, name FROM hospitals WHERE id=CAST(:hospital AS uuid) FOR UPDATE")
             .param("hospital", hospitalId).query().listOfRows().stream().findFirst()
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Hospital not found"));
         Map<String, Object> department = jdbc.sql("""
@@ -115,10 +115,22 @@ public class QueueService {
         String departmentId = department.get("id").toString();
         jdbc.sql("UPDATE queue SET position=COALESCE(position,0)+1 WHERE department_id=CAST(:department AS uuid) AND status='waiting'")
             .param("department", departmentId).update();
-        String doctorId = jdbc.sql("""
-            SELECT id::text FROM doctors WHERE hospital_id=CAST(:hospital AS uuid) AND department_id=CAST(:department AS uuid)
-              AND COALESCE(is_on_leave,false)=false ORDER BY rating DESC NULLS LAST LIMIT 1
-            """).param("hospital", hospitalId).param("department", departmentId).query(String.class).optional().orElse(null);
+        Map<String, Object> doctor = jdbc.sql("""
+            SELECT d.id, d.name, d.user_id, d.emergency_slot
+            FROM doctors d
+            WHERE d.hospital_id=CAST(:hospital AS uuid)
+              AND d.department_id=CAST(:department AS uuid)
+              AND d.is_emergency_doctor=true
+              AND COALESCE(d.is_on_leave,false)=false
+            ORDER BY (
+              SELECT COUNT(*) FROM queue q
+              WHERE q.doctor_id=d.id AND q.is_emergency=true AND q.status IN ('waiting','in-treatment')
+            ), d.emergency_slot
+            LIMIT 1
+            """).param("hospital", hospitalId).param("department", departmentId).query().listOfRows().stream().findFirst()
+            .orElseThrow(() -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                "This hospital's emergency doctor team is temporarily unavailable"));
+        String doctorId = doctor.get("id").toString();
         int token = ThreadLocalRandom.current().nextInt(1000, 10000);
         String qr = qrCodes.dataUrl(toJson(Map.of("tokenNumber", "E" + token, "isEmergency", true,
             "patientId", userId, "issuedAt", OffsetDateTime.now().toString())));
@@ -132,18 +144,25 @@ public class QueueService {
             .param("treatmentType", emergencyType).param("qr", qr)
             .query().singleRow();
         jdbc.sql("""
-            INSERT INTO emergency_queue (token_number,patient_id,patient_name,hospital_id,department_id,emergency_type,severity,qr_code,status)
-            VALUES (:token,:patientId,:patientName,CAST(:hospital AS uuid),CAST(:department AS uuid),:emergencyType,:severity,:qr,'waiting')
+            INSERT INTO emergency_queue (token_number,patient_id,patient_name,hospital_id,department_id,doctor_id,emergency_type,severity,qr_code,status)
+            VALUES (:token,:patientId,:patientName,CAST(:hospital AS uuid),CAST(:department AS uuid),CAST(:doctor AS uuid),:emergencyType,:severity,:qr,'waiting')
             """).param("token", token).param("patientId", userId).param("patientName", patientName)
-            .param("hospital", hospitalId).param("department", departmentId)
+            .param("hospital", hospitalId).param("department", departmentId).param("doctor", doctorId)
             .param("emergencyType", emergencyType).param("severity", severity).param("qr", qr)
             .update();
         jdbc.sql("INSERT INTO notifications (user_id,title,message,type) VALUES (NULL,'Emergency case',:message,'emergency')")
-            .param("message", "Emergency patient " + patientName + " (" + emergencyType + ") requires immediate attention").update();
+            .param("message", "Emergency patient " + patientName + " assigned to " + doctor.get("name")).update();
+        if (doctor.get("user_id") != null) {
+            jdbc.sql("INSERT INTO notifications (user_id,title,message,type) VALUES (:doctor,'Emergency case assigned',:message,'emergency')")
+                .param("doctor", doctor.get("user_id"))
+                .param("message", patientName + " requires immediate attention at " + hospital.get("name")).update();
+        }
         Map<String, Object> result = new LinkedHashMap<>(row);
         result.put("hospitalName", hospital.get("name"));
         result.put("departmentName", department.get("name"));
-        result.put("doctorName", doctorId == null ? "Emergency Team" : jdbc.sql("SELECT name FROM doctors WHERE id=CAST(:id AS uuid)").param("id", doctorId).query(String.class).single());
+        result.put("doctorName", doctor.get("name"));
+        result.put("doctorId", doctorId);
+        result.put("emergencyDoctorSlot", doctor.get("emergency_slot"));
         result.put("estimatedWaitTime", 0);
         result.put("isEmergency", true);
         result.put("emergencyType", emergencyType);

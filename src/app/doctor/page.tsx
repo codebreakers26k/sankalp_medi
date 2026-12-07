@@ -1,32 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Users,
   Calendar,
   Activity,
-  Clock,
-  Stethoscope,
-  QrCode,
   Quote,
   Sparkles,
-  ShieldCheck,
-  RotateCw,
   ArrowRight,
   CalendarDays,
   BarChart3,
   FileText,
-  BadgeCheck,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
-// ── KokonutUI Components ──────────────────────────────────────────────────────
-import CardFlip, { QR_SIZE, buildQrPath } from "@/components/kokonutui/card-flip";
 import PortalNavbar, { DOCTOR_NAV_LINKS } from "@/components/PortalNavbar";
-import { useTheme } from "@/components/theme-provider";
+import { fetchDoctorWorkspace } from "@/lib/doctor-workspace";
 
 // ── Medical Quotes ────────────────────────────────────────────────────────────
 const MEDICAL_QUOTES = [
@@ -52,189 +43,15 @@ const MEDICAL_QUOTES = [
   },
 ];
 
-// ── Doctor Flip Card: Front (Physician ID) & Back (Turnstile QR) ──────────────
-function DoctorCardFront({ doctor, user }: { doctor: any; user: any }) {
-  const { isDark } = useTheme();
-  const name = doctor?.name || user?.fullName || "Dr. Marcus Vance, MD";
-  const specialty = doctor?.specialization || "Cardiovascular Surgery & Medicine";
-  const qualification = doctor?.qualification || "MBBS, MD (Harvard), FACS";
-  const experience = doctor?.experience ? `${doctor.experience}+ yrs` : "15+ yrs";
-  const photo =
-    doctor?.photo_url ||
-    "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=400";
-
-  return (
-    <div
-      className={`flex h-full flex-col justify-between p-6 select-none transition-colors ${
-        isDark ? "bg-zinc-900 text-white" : "bg-white text-zinc-900"
-      }`}
-    >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-[#314E43] flex items-center justify-center text-white text-xs font-bold shadow-xs">
-            ✚
-          </div>
-          <div>
-            <span
-              className={`font-bold text-[11px] uppercase tracking-wider block leading-none ${
-                isDark ? "text-zinc-200" : "text-zinc-800"
-              }`}
-            >
-              Staff Pass
-            </span>
-            <span className="text-[9px] text-zinc-400 font-mono">#DOC-0482</span>
-          </div>
-        </div>
-        <span
-          className={`rounded-full px-2.5 py-1 font-bold text-[9px] border flex items-center gap-1 ${
-            isDark
-              ? "bg-emerald-950/60 text-emerald-400 border-emerald-800"
-              : "bg-emerald-50 text-emerald-700 border-emerald-200"
-          }`}
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          Attending On-Duty
-        </span>
-      </div>
-
-      <div className="flex items-center gap-4 my-3">
-        <div
-          className={`w-20 h-20 rounded-2xl overflow-hidden shrink-0 border-2 shadow-sm ${
-            isDark
-              ? "bg-zinc-800 border-zinc-700"
-              : "bg-zinc-100 border-zinc-200"
-          }`}
-        >
-          <img src={photo} alt={name} className="w-full h-full object-cover object-top" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest block">
-            Senior Consultant
-          </span>
-          <h3
-            className={`font-serif font-bold text-lg truncate ${
-              isDark ? "text-white" : "text-zinc-900"
-            }`}
-          >
-            {name}
-          </h3>
-          <p
-            className={`text-xs font-medium truncate ${
-              isDark ? "text-zinc-300" : "text-zinc-600"
-            }`}
-          >
-            {specialty}
-          </p>
-          <p className="text-[11px] text-zinc-400 dark:text-zinc-500 truncate">{qualification}</p>
-        </div>
-      </div>
-
-      <div
-        className={`grid grid-cols-3 gap-2 text-center py-2.5 px-3 rounded-2xl border ${
-          isDark
-            ? "bg-zinc-800/80 border-zinc-700 text-zinc-200"
-            : "bg-zinc-50 border-zinc-100 text-zinc-800"
-        }`}
-      >
-        <div>
-          <span className="text-[9px] text-zinc-400 uppercase tracking-wider block">OPD Room</span>
-          <span className="font-bold text-xs">Room 204</span>
-        </div>
-        <div>
-          <span className="text-[9px] text-zinc-400 uppercase tracking-wider block">Department</span>
-          <span className="font-bold text-xs">Cardiology</span>
-        </div>
-        <div>
-          <span className="text-[9px] text-zinc-400 uppercase tracking-wider block">Experience</span>
-          <span className="font-bold text-xs text-emerald-600 dark:text-emerald-400">{experience}</span>
-        </div>
-      </div>
-
-      <div
-        className={`flex items-center justify-between text-[11px] pt-1 border-t border-dashed ${
-          isDark ? "border-zinc-800 text-zinc-400" : "border-zinc-200 text-zinc-500"
-        }`}
-      >
-        <span className="flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400">
-          <QrCode className="w-3.5 h-3.5" />
-          Tap to Flip for Turnstile QR →
-        </span>
-        <span className="font-mono text-zinc-400 text-[10px]">Gate 1 · Floor 2</span>
-      </div>
-    </div>
-  );
-}
-
-function DoctorCardBack({ doctor, user }: { doctor: any; user: any }) {
-  const DOCTOR_QR = buildQrPath(QR_SIZE, 9821);
-
-  return (
-    <div className="flex h-full flex-col justify-between p-6 bg-zinc-950 text-white select-none">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-400" />
-          <span className="font-medium text-[10px] text-zinc-400 uppercase tracking-[0.14em]">
-            Hospital Entry Pass
-          </span>
-        </div>
-        <span className="font-mono text-xs text-blue-400 font-semibold">
-          #DOC-0482
-        </span>
-      </div>
-
-      <div className="mx-auto my-auto flex flex-col items-center">
-        <div className="rounded-2xl bg-white p-3.5 shadow-2xl ring-4 ring-white/10">
-          <svg
-            aria-label="Doctor Entrance QR Code"
-            className="block h-32 w-32 sm:h-36 sm:w-36"
-            role="img"
-            shapeRendering="crispEdges"
-            viewBox={`0 0 ${QR_SIZE} ${QR_SIZE}`}
-          >
-            <path d={DOCTOR_QR} fill="#09090b" />
-          </svg>
-        </div>
-        <p className="mt-2.5 text-[10px] uppercase font-mono tracking-widest text-zinc-400">
-          Scan at Doctor Entrance &amp; Turnstile
-        </p>
-      </div>
-
-      <dl className="grid grid-cols-4 gap-1 text-center py-2.5 border-t border-zinc-800 text-[10px]">
-        <div>
-          <dt className="text-zinc-500 uppercase">Clearance</dt>
-          <dd className="font-bold text-emerald-400">Level 4</dd>
-        </div>
-        <div>
-          <dt className="text-zinc-500 uppercase">Gate</dt>
-          <dd className="font-bold text-zinc-200">Staff 1</dd>
-        </div>
-        <div>
-          <dt className="text-zinc-500 uppercase">Shift</dt>
-          <dd className="font-bold text-zinc-200">Full OPD</dd>
-        </div>
-        <div>
-          <dt className="text-zinc-500 uppercase">Biometric</dt>
-          <dd className="font-bold text-blue-400">Synced</dd>
-        </div>
-      </dl>
-
-      <p className="text-[10px] text-zinc-400 text-center leading-snug">
-        Hold QR against the scanner at the turnstile gate for contactless entry and instant OPD clock-in.
-      </p>
-    </div>
-  );
-}
-
 // ── Main Doctor Portal Landing Page ───────────────────────────────────────────
 export default function DoctorLandingPage() {
   const { user, isLoaded, isSignedIn } = useUser();
   const router = useRouter();
-  const { isDark } = useTheme();
 
   // State
   const [quoteIndex, setQuoteIndex] = useState(0);
-  const [isPassFlipped, setIsPassFlipped] = useState(false);
   const [doctorInfo, setDoctorInfo] = useState<any>(null);
+  const [doctorError, setDoctorError] = useState<string | null>(null);
   const [stats, setStats] = useState({
     waitingQueue: 0,
     todayAppointments: 0,
@@ -249,17 +66,11 @@ export default function DoctorLandingPage() {
     }
   }, [isLoaded, isSignedIn, router]);
 
-  useEffect(() => {
-    if (isLoaded && isSignedIn && user) {
-      fetchDoctorSummary();
-    }
-  }, [isLoaded, isSignedIn, user]);
-
-  const fetchDoctorSummary = async () => {
+  const fetchDoctorSummary = useCallback(async () => {
     try {
-      const response = await fetch("/backend-api/doctor/workspace", { cache: "no-store" });
-      if (!response.ok) throw new Error(await response.text());
-      const { data } = await response.json();
+      setDoctorError(null);
+      if (!user) return;
+      const data = await fetchDoctorWorkspace(user);
       setDoctorInfo(data.doctor);
 
       setStats({
@@ -267,10 +78,16 @@ export default function DoctorLandingPage() {
         todayAppointments: data.appointments?.length || 0,
         patientsServed: data.metrics?.completedToday || 0,
       });
-    } catch (err) {
-      console.error("Error loading doctor summary:", err);
+    } catch (error) {
+      setDoctorError(error instanceof Error ? error.message : "The doctor service is temporarily unavailable.");
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (isLoaded && isSignedIn && user) {
+      fetchDoctorSummary();
+    }
+  }, [fetchDoctorSummary, isLoaded, isSignedIn, user]);
 
   const workspaceLinks = [
     {
@@ -330,7 +147,7 @@ export default function DoctorLandingPage() {
         profileAccounts={[
           {
             id: "doctor",
-            name: doctorInfo?.name || user?.fullName || "Dr. Marcus Vance",
+            name: doctorInfo?.name || user?.fullName || "Doctor",
             email: user?.primaryEmailAddress?.emailAddress || "doctor@mediqueue.org",
             plan: "Attending Physician",
           },
@@ -345,6 +162,16 @@ export default function DoctorLandingPage() {
 
       {/* ── Main Landing Content ──────────────────────────────────────── */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        {doctorError && (
+          <div
+            role="alert"
+            className="mb-8 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-200"
+          >
+            <p className="font-semibold">Doctor profile setup required</p>
+            <p className="mt-1">{doctorError}</p>
+          </div>
+        )}
+
         {/* Welcome Headline */}
         <div className="mb-10 text-center max-w-3xl mx-auto">
           <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest block mb-2">
@@ -354,7 +181,7 @@ export default function DoctorLandingPage() {
             Welcome, {doctorInfo?.name || "Doctor"}
           </h1>
           <p className="text-sm sm:text-base mt-2 text-[#5B6D63] dark:text-zinc-400">
-            Intelligent patient flow management, official hospital turnstile QR access pass, and ethical medical care.
+            Intelligent patient flow management and coordinated clinical care.
           </p>
         </div>
 
@@ -466,49 +293,6 @@ export default function DoctorLandingPage() {
           </div>
         </div>
 
-        {/* ── Section 3: BOTTOM FLIP CARD (Physician Photo & Hospital Entry QR) ── */}
-        <section className="pt-6 pb-12 border-t border-[#ECE5DB] dark:border-zinc-800">
-          <div className="max-w-xl mx-auto text-center mb-8">
-            <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest block mb-1">
-              Digital Credential &amp; Gate Access
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#13221C] dark:text-white">
-              Official Physician Entry Pass
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-              Click or tap the card below to flip between your verified Physician ID profile and your contactless Hospital Turnstile QR Code.
-            </p>
-          </div>
-
-          <div className="flex flex-col items-center">
-            {/* Interactive Flip Card Container */}
-            <div className="relative">
-              <CardFlip
-                flipped={isPassFlipped}
-                onFlippedChange={setIsPassFlipped}
-                front={<DoctorCardFront doctor={doctorInfo} user={user} />}
-                back={<DoctorCardBack doctor={doctorInfo} user={user} />}
-                label="Doctor Hospital Access Credential"
-                className="w-[300px] sm:w-[340px] aspect-[7/10]"
-                faceClassName="rounded-3xl border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden"
-              />
-            </div>
-
-            {/* Flip toggle button below card */}
-            <div className="mt-6 flex flex-col items-center gap-2">
-              <button
-                onClick={() => setIsPassFlipped(!isPassFlipped)}
-                className="px-5 py-2.5 rounded-2xl bg-white dark:bg-zinc-800 border border-[#ECE5DB] dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-800 dark:text-zinc-200 text-xs font-bold flex items-center gap-2 shadow-xs hover:scale-105 active:scale-95 transition-all cursor-pointer"
-              >
-                <RotateCw className="w-3.5 h-3.5 text-blue-500" />
-                <span>{isPassFlipped ? "Flip to Physician Profile" : "Flip to Turnstile QR Code"}</span>
-              </button>
-              <p className="text-[11px] text-zinc-400 dark:text-zinc-500 text-center">
-                Valid for automatic turnstile gate check-in at AIIMS Central OPD Gate 1
-              </p>
-            </div>
-          </div>
-        </section>
       </main>
     </div>
   );

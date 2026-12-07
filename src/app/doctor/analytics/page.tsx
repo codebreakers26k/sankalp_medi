@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { BarChart3, Users, Clock, CheckCircle2, RefreshCw } from "lucide-react";
 import PortalNavbar, { DOCTOR_NAV_LINKS } from "@/components/PortalNavbar";
+import { fetchDoctorWorkspace } from "@/lib/doctor-workspace";
 
 type AnalyticsFilter = "yesterday" | "day_before" | "last_7_days" | "custom";
 
@@ -18,7 +19,9 @@ export default function DoctorAnalyticsPage() {
   const [data, setData] = useState({
     patientsServed: 0,
     completedAppointments: 0,
+    averageTreatmentMinutes: 0,
   });
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -28,13 +31,7 @@ export default function DoctorAnalyticsPage() {
     }
   }, [isLoaded, isSignedIn, router]);
 
-  useEffect(() => {
-    if (isLoaded && isSignedIn && user) {
-      fetchAnalytics();
-    }
-  }, [filter, customRange, isLoaded, isSignedIn, user]);
-
-  const fetchAnalytics = async () => {
+  const fetchAnalytics = useCallback(async () => {
     setLoading(true);
     try {
       const today = new Date();
@@ -63,26 +60,33 @@ export default function DoctorAnalyticsPage() {
         return;
       }
 
-      const response = await fetch("/backend-api/doctor/workspace", { cache: "no-store" });
-      if (!response.ok) throw new Error(await response.text());
-      const { data: workspace } = await response.json();
+      if (!user) return;
+      setError(null);
+      const workspace = await fetchDoctorWorkspace(user);
       const inRange = (value?: string) => {
         const day = value?.split("T")[0] || "";
         return day >= fromDate && day <= toDate;
       };
 
       setData({
-        patientsServed: (workspace.history || []).filter((item: any) => inRange(item.updated_at || item.created_at)).length,
+        patientsServed: (workspace.history || []).filter((item) => inRange(String(item.updated_at || item.created_at || ""))).length,
         completedAppointments: (workspace.allAppointments || []).filter(
-          (item: any) => item.status === "completed" && inRange(item.date)
+          (item) => item.status === "completed" && inRange(String(item.date || ""))
         ).length,
+        averageTreatmentMinutes: workspace.metrics?.averageTreatmentMinutes || 0,
       });
     } catch (err) {
-      console.error("Error fetching analytics:", err);
+      setError(err instanceof Error ? err.message : "Could not load analytics.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [customRange.from, customRange.to, filter, user]);
+
+  useEffect(() => {
+    if (isLoaded && isSignedIn && user) {
+      fetchAnalytics();
+    }
+  }, [fetchAnalytics, isLoaded, isSignedIn, user]);
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] dark:bg-[#090D16] text-zinc-900 dark:text-zinc-100 transition-colors">
@@ -91,7 +95,6 @@ export default function DoctorAnalyticsPage() {
         activeKey="analytics"
         brandHref="/doctor"
         brandSub="Doctor"
-        showProfile={false}
         rightAction={
           <button
             type="button"
@@ -105,6 +108,11 @@ export default function DoctorAnalyticsPage() {
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {error && (
+          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+            {error}
+          </div>
+        )}
         <div>
           <h1 className="font-serif text-2xl font-semibold text-[#0F241F]">
             Clinical Analytics &amp; Reports
@@ -190,7 +198,7 @@ export default function DoctorAnalyticsPage() {
                 <Clock className="w-5 h-5 text-amber-500" />
               </div>
               <p className="text-3xl font-serif font-bold text-zinc-900 dark:text-white">
-                14.2 min
+                {data.averageTreatmentMinutes} min
               </p>
               <p className="text-xs text-zinc-400 mt-1">Clinical benchmark: 15 min</p>
             </div>
