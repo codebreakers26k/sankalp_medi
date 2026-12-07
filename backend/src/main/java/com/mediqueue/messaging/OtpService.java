@@ -43,7 +43,7 @@ public class OtpService {
         boolean delivered = mail.sendOtp(email, otp, purpose);
         var response = new java.util.LinkedHashMap<String, Object>();
         response.put("success", true);
-        response.put("message", delivered ? "OTP sent to your email." : "OTP generated; SMTP delivery is not configured.");
+        response.put("message", delivered ? "OTP sent to your email." : "OTP was generated, but email delivery failed. Check the backend mail configuration.");
         response.put("otpId", id);
         response.put("emailSent", delivered);
         if (exposeDevelopmentOtp) response.put("devOtp", otp);

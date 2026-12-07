@@ -10,6 +10,12 @@ try {
   console.warn("[dev] .env was not found; starting with the current shell environment.");
 }
 
+// Providers display app passwords in groups (for example: "abcd efgh ...").
+// SMTP expects the same token without formatting whitespace.
+if (process.env.SMTP_PASS) {
+  process.env.SMTP_PASS = process.env.SMTP_PASS.replace(/\s+/g, "");
+}
+
 const windows = process.platform === "win32";
 const runtimeDir = path.resolve(".dev");
 const pidFile = path.join(runtimeDir, "dev.pid");
