@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -37,6 +38,11 @@ public class QueueService {
         String doctorId = optional(request, "doctorId");
         ensureUserExists(userId);
 
+        if (active(userId).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                "You already have an active queue. Complete or cancel it before joining another queue. Emergency access remains available.");
+        }
+
         int position = jdbc.sql("""
             SELECT COALESCE(MAX(position),0)+1 FROM queue
             WHERE hospital_id=CAST(:hospital AS uuid) AND department_id=CAST(:department AS uuid) AND status='waiting'
@@ -63,6 +69,19 @@ public class QueueService {
         Map<String, Object> row = insert.query().singleRow();
         notifyUser(userId, "Joined Queue", "You are now position " + position + " in the queue", "queue");
         return row;
+    }
+
+    public Optional<Map<String, Object>> active(String userId) {
+        return jdbc.sql("""
+            SELECT q.*,h.name AS hospital_name,d.name AS department_name,doc.name AS doctor_name
+            FROM queue q
+            LEFT JOIN hospitals h ON h.id=q.hospital_id
+            LEFT JOIN departments d ON d.id=q.department_id
+            LEFT JOIN doctors doc ON doc.id=q.doctor_id
+            WHERE q.patient_id=:patient AND q.status IN ('waiting','in-treatment')
+            ORDER BY q.is_emergency DESC,q.created_at DESC
+            LIMIT 1
+            """).param("patient", userId).query().listOfRows().stream().findFirst();
     }
 
     @Transactional

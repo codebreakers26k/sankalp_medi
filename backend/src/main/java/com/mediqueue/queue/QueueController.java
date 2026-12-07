@@ -42,6 +42,16 @@ public class QueueController {
         return Map.of("success", true, "data", queues.status(locationId, hospitalId, departmentId));
     }
 
+    @GetMapping("/mine/active")
+    Map<String, Object> activeMine(@AuthenticationPrincipal Jwt jwt) {
+        var active = queues.active(CurrentUser.id(jwt));
+        return Map.of(
+            "success", true,
+            "active", active.isPresent(),
+            "data", active.orElse(Map.of())
+        );
+    }
+
     @GetMapping("/live")
     Map<String, Object> live() {
         var rows = jdbc.sql("""
