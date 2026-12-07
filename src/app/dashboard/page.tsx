@@ -139,7 +139,10 @@ export default function DashboardPage() {
         body: JSON.stringify({ appointmentId }),
       });
       if (res.ok) fetchAll();
-      else alert("Failed to cancel appointment.");
+      else {
+        const result = await res.json().catch(() => null);
+        alert(result?.error || "Failed to cancel appointment.");
+      }
     } catch { alert("Failed to cancel appointment."); }
   };
 
@@ -152,7 +155,10 @@ export default function DashboardPage() {
         body: JSON.stringify({ appointmentId: rescheduleModal.appointmentId, newDate: rescheduleModal.newDate, newTimeSlot: rescheduleModal.newTime }),
       });
       if (res.ok) { setRescheduleModal({ open: false, appointmentId: "", newDate: "", newTime: "" }); fetchAll(); }
-      else alert("Failed to reschedule appointment.");
+      else {
+        const result = await res.json().catch(() => null);
+        alert(result?.error || "Failed to reschedule appointment.");
+      }
     } catch { alert("Failed to reschedule appointment."); }
   };
 
@@ -352,18 +358,20 @@ export default function DashboardPage() {
                         : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border-slate-200"
                       }`}>{appt.status}</span>
                     </div>
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="outline"
-                        className="text-amber-600 border-amber-200 hover:bg-amber-50 rounded-lg text-xs font-semibold"
-                        onClick={() => setRescheduleModal({ open: true, appointmentId: appt.id, newDate: appt.date, newTime: appt.time_slot })}>
-                        <RefreshCw className="h-3.5 w-3.5 mr-1" /> Reschedule
-                      </Button>
-                      <Button size="sm" variant="outline"
-                        className="text-red-600 border-red-200 hover:bg-red-50 rounded-lg text-xs font-semibold"
-                        onClick={() => { if (confirm("Cancel this appointment?")) cancelAppointment(appt.id); }}>
-                        <XCircle className="h-3.5 w-3.5 mr-1" /> Cancel
-                      </Button>
-                    </div>
+                    {!['completed', 'cancelled', 'no_show'].includes(appt.status) && (
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="outline"
+                          className="text-amber-600 border-amber-200 hover:bg-amber-50 rounded-lg text-xs font-semibold"
+                          onClick={() => setRescheduleModal({ open: true, appointmentId: appt.id, newDate: appt.date, newTime: appt.time_slot })}>
+                          <RefreshCw className="h-3.5 w-3.5 mr-1" /> Reschedule
+                        </Button>
+                        <Button size="sm" variant="outline"
+                          className="text-red-600 border-red-200 hover:bg-red-50 rounded-lg text-xs font-semibold"
+                          onClick={() => { if (confirm("Cancel this appointment?")) cancelAppointment(appt.id); }}>
+                          <XCircle className="h-3.5 w-3.5 mr-1" /> Cancel
+                        </Button>
+                      </div>
+                    )}
                   </motion.div>
                 ))}
               </div>

@@ -75,7 +75,11 @@ public class AppointmentService {
     public Map<String, Object> cancel(String userId, Map<String, Object> body) {
         String id = required(body, "appointmentId");
         Map<String, Object> current = owned(id, userId);
-        if ("cancelled".equals(current.get("status"))) throw new ApiException(HttpStatus.CONFLICT, "Appointment is already cancelled");
+        String status = current.get("status").toString();
+        if ("completed".equals(status)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Completed appointments cannot be cancelled");
+        }
+        if ("cancelled".equals(status)) throw new ApiException(HttpStatus.CONFLICT, "Appointment is already cancelled");
         Map<String, Object> cancelled = jdbc.sql("""
             UPDATE appointments SET previous_status=status,status='cancelled',cancelled_at=NOW(),cancellation_reason=:reason
             WHERE id=CAST(:id AS uuid) AND patient_id=:patient RETURNING *
@@ -92,6 +96,13 @@ public class AppointmentService {
         String date = required(body, "newDate");
         String slot = required(body, "newTimeSlot");
         Map<String, Object> current = owned(id, userId);
+        String status = current.get("status").toString();
+        if ("completed".equals(status)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Completed appointments cannot be rescheduled");
+        }
+        if ("cancelled".equals(status) || "no_show".equals(status)) {
+            throw new ApiException(HttpStatus.CONFLICT, "This appointment can no longer be rescheduled");
+        }
         boolean occupied = jdbc.sql("""
             SELECT EXISTS(SELECT 1 FROM appointments WHERE doctor_id=CAST(:doctor AS uuid) AND date::date=CAST(:date AS date)
               AND time_slot=:slot AND id<>CAST(:id AS uuid) AND status NOT IN ('cancelled','no_show'))
