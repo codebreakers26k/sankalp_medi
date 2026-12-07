@@ -5,9 +5,10 @@ import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Users, Calendar, Clock, Activity, ArrowLeft, ArrowRight, Zap, Target, CheckCircle, XCircle, RefreshCw, AlertCircle } from "lucide-react";
+import { Users, Calendar, Clock, Activity, ArrowLeft, ArrowRight, Zap, Target, CheckCircle, XCircle, RefreshCw, AlertCircle, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { PatientNotification } from "@/components/PatientNotification";
+import { EmergencyCareModal } from "@/components/EmergencyCareModal";
 import { motion, AnimatePresence } from "framer-motion";
 import { SunMoonThemeToggle } from "@/components/ui/sun-moon-theme-toggle";
 
@@ -45,6 +46,7 @@ export default function DashboardPage() {
   const [rescheduleModal, setRescheduleModal] = useState<{ open: boolean; appointmentId: string; newDate: string; newTime: string }>({
     open: false, appointmentId: "", newDate: "", newTime: ""
   });
+  const [emergencyModalOpen, setEmergencyModalOpen] = useState(false);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -271,6 +273,22 @@ export default function DashboardPage() {
                   <ArrowRight className="h-5 w-5 text-purple-600" />
                 </motion.div>
               </Link>
+              <button
+                type="button"
+                onClick={() => setEmergencyModalOpen(true)}
+                className="block w-full text-left cursor-pointer"
+              >
+                <motion.div whileHover={{ scale: 1.02 }} className="w-full flex items-center justify-between p-4 bg-gradient-to-r from-red-50 to-white dark:from-red-950/50 dark:to-zinc-800 border border-red-200/80 dark:border-red-900/60 rounded-xl transition-all shadow-sm">
+                  <div className="flex items-center space-x-3">
+                    <div className="p-2 bg-red-100 dark:bg-red-900/60 text-red-600 dark:text-red-400 rounded-lg"><AlertTriangle className="h-5 w-5" /></div>
+                    <div>
+                      <span className="font-bold text-red-700 dark:text-red-300 block">Emergency Care</span>
+                      <span className="text-xs text-red-600/80 dark:text-red-400/80">Priority #1 immediate intake</span>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-5 w-5 text-red-600 dark:text-red-400" />
+                </motion.div>
+              </button>
             </CardContent>
           </Card>
 
@@ -406,6 +424,12 @@ export default function DashboardPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <EmergencyCareModal
+        isOpen={emergencyModalOpen}
+        onClose={() => setEmergencyModalOpen(false)}
+        onEmergencyCreated={fetchAll}
+      />
 
       {isSignedIn && user && <PatientNotification patientId={user.id} />}
     </div>

@@ -1437,6 +1437,14 @@ export default function BookAppointmentPage() {
                         </ul>
                       </div>
                     )}
+                    {aiResult.urgency === 'emergency' && (
+                      <Link
+                        href="/emergency"
+                        className="mt-2 inline-flex items-center justify-center w-full px-3 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors"
+                      >
+                        Go to Emergency Priority Queue →
+                      </Link>
+                    )}
                   </div>
                 )}
 
