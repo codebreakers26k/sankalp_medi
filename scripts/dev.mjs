@@ -21,20 +21,18 @@ const runtimeDir = path.resolve(".dev");
 const pidFile = path.join(runtimeDir, "dev.pid");
 const frontendPort = process.env.FRONTEND_PORT || "3000";
 const backendPort = process.env.BACKEND_PORT || process.env.PORT || "8080";
-const commands = [
-  {
-    name: `backend on http://localhost:${backendPort}`,
-    cmd: windows ? "mvn.cmd" : "mvn",
-    args: ["-f", "backend/pom.xml", "spring-boot:run"],
-    env: { ...process.env, PORT: backendPort },
-  },
-  {
-    name: `frontend on http://localhost:${frontendPort}`,
-    cmd: windows ? "npx.cmd" : "npx",
-    args: ["next", "dev", "--port", frontendPort],
-    env: { ...process.env, PORT: frontendPort },
-  },
-];
+const backend = {
+  name: `backend on http://localhost:${backendPort}`,
+  cmd: windows ? "mvn.cmd" : "mvn",
+  args: ["-f", "backend/pom.xml", "spring-boot:run"],
+  env: { ...process.env, PORT: backendPort },
+};
+const frontend = {
+  name: `frontend on http://localhost:${frontendPort}`,
+  cmd: windows ? "npx.cmd" : "npx",
+  args: ["next", "dev", "--port", frontendPort],
+  env: { ...process.env, PORT: frontendPort },
+};
 
 const children = [];
 let stopping = false;
@@ -64,7 +62,7 @@ const stop = (exitCode = 0) => {
   }
 };
 
-for (const { name, cmd, args, env } of commands) {
+const startService = ({ name, cmd, args, env }) => {
   console.log(`[dev] Starting ${name}...`);
   const child = spawn(cmd, args, {
     stdio: "inherit",
@@ -84,6 +82,37 @@ for (const { name, cmd, args, env } of commands) {
   });
 
   children.push(child);
+  return child;
+};
+
+const waitForBackend = async () => {
+  const healthUrl = `http://127.0.0.1:${backendPort}/api/health`;
+  const deadline = Date.now() + 90_000;
+
+  console.log(`[dev] Waiting for backend health at ${healthUrl}...`);
+  while (!stopping && Date.now() < deadline) {
+    try {
+      const response = await fetch(healthUrl, { signal: AbortSignal.timeout(2_000) });
+      if (response.ok) {
+        console.log("[dev] Backend is healthy. Starting frontend...");
+        return;
+      }
+    } catch {
+      // Spring is still compiling or connecting to the database.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+
+  throw new Error(`Backend did not become healthy within 90 seconds (${healthUrl}).`);
+};
+
+startService(backend);
+try {
+  await waitForBackend();
+  if (!stopping) startService(frontend);
+} catch (error) {
+  console.error(`[dev] ${error.message}`);
+  stop(1);
 }
 
 process.on("SIGINT", () => stop(0));
